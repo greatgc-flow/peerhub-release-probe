@@ -1,0 +1,1957 @@
+{
+  "commands": [
+    {
+      "command": "account bind",
+      "options": [
+        {
+          "default": null,
+          "dest": "alias",
+          "flags": [
+            "--alias"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "peer",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "provider",
+          "flags": [
+            "--provider"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "root",
+          "flags": [
+            "--root"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "account list",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": false,
+          "dest": "show_root",
+          "flags": [
+            "--show-root"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "account show",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "peer",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "show_root",
+          "flags": [
+            "--show-root"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "ask",
+      "options": [
+        {
+          "default": "[]",
+          "dest": "add_dir",
+          "flags": [
+            "--add-dir"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "allow_heavy",
+          "flags": [
+            "--allow-heavy"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "user",
+          "dest": "author",
+          "flags": [
+            "--author-peer"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "task_class",
+          "flags": [
+            "--class"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "dry_run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "effort",
+          "flags": [
+            "--effort"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "[]",
+          "dest": "expect_paths",
+          "flags": [
+            "--expect-paths"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "final_only",
+          "flags": [
+            "--final-only"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": false,
+          "dest": "fresh",
+          "flags": [
+            "--fresh"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": 1000000,
+          "dest": "max_output_bytes",
+          "flags": [
+            "--max-output-bytes"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "model",
+          "flags": [
+            "--model"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "query_file",
+          "flags": [
+            "--query-file",
+            "--prompt-file"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "request_id",
+          "flags": [
+            "--request-id"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "session",
+          "flags": [
+            "--session"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "silence_timeout_seconds",
+          "flags": [
+            "--silence-timeout-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": 600,
+          "dest": "timeout_seconds",
+          "flags": [
+            "--timeout-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "writable",
+          "flags": [
+            "--writable"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "profile",
+          "flags": [
+            "-p",
+            "--profile"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "workspace",
+          "flags": [
+            "-w",
+            "--workspace"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "peer",
+          "flags": [
+            "peer"
+          ],
+          "positional": true,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "prompt",
+          "flags": [
+            "prompt"
+          ],
+          "positional": true,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "batch run",
+      "options": [
+        {
+          "default": null,
+          "dest": "batch_id",
+          "flags": [
+            "--batch-id"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "task_class",
+          "flags": [
+            "--class"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "dry_run",
+          "flags": [
+            "--dry-run"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "max_parallel",
+          "flags": [
+            "--max-parallel"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "prompt_file",
+          "flags": [
+            "--prompt-file"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "responses",
+          "flags": [
+            "--responses"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "timeout_seconds",
+          "flags": [
+            "--timeout-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "[]",
+          "dest": "targets",
+          "flags": [
+            "--to"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "manifest",
+          "flags": [
+            "manifest"
+          ],
+          "positional": true,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "diag health",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "obs_db",
+          "flags": [
+            "--observation-db"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "health_peer",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "diag integrity",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "diag permissions",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "diag quota",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "max_age_seconds",
+          "flags": [
+            "--max-age-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "obs_db",
+          "flags": [
+            "--observation-db"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "peer",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "pool",
+          "flags": [
+            "--pool"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "diag readiness",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "diag running",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "peer",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "explain",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "since",
+          "flags": [
+            "--since"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "code",
+          "flags": [
+            "code"
+          ],
+          "positional": true,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "guide",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "monitor abandon",
+      "options": [
+        {
+          "default": false,
+          "dest": "apply",
+          "flags": [
+            "--apply"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "ask",
+          "flags": [
+            "--ask"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "cause",
+          "flags": [
+            "--cause"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "queue",
+          "flags": [
+            "--queue"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "monitor open",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "id",
+          "flags": [
+            "id"
+          ],
+          "positional": true,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "monitor repair",
+      "options": [
+        {
+          "default": 500,
+          "dest": "chunk_size",
+          "flags": [
+            "--chunk-size"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "observation refresh",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "['cx', 'cc', 'ag']",
+          "dest": "peers",
+          "flags": [
+            "--peers"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "sys_dir",
+          "flags": [
+            "--system-dir"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": 15,
+          "dest": "timeout_seconds",
+          "flags": [
+            "--timeout-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "offset advance",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "peer_id",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "new_position",
+          "flags": [
+            "--position"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "expected_revision",
+          "flags": [
+            "--revision"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "offset get",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "peer_id",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "outcome",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "ask_id",
+          "flags": [
+            "ask_id"
+          ],
+          "positional": true,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "outcome",
+          "flags": [
+            "outcome"
+          ],
+          "positional": true,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "peer show"
+      ],
+      "command": "peer get",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "peer_id",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "peer list",
+      "options": [
+        {
+          "default": null,
+          "dest": "cursor",
+          "flags": [
+            "--cursor"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": 50,
+          "dest": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "peer register",
+      "options": [
+        {
+          "default": null,
+          "dest": "adapter_ref",
+          "flags": [
+            "--adapter"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "display_name",
+          "flags": [
+            "--name"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "peer_id",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "profile check",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": false,
+          "dest": "offline",
+          "flags": [
+            "--offline"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "workspace",
+          "flags": [
+            "-w",
+            "--workspace"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "profile list",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "workspace",
+          "flags": [
+            "-w",
+            "--workspace"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "profile show",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "workspace",
+          "flags": [
+            "-w",
+            "--workspace"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "profile",
+          "flags": [
+            "profile"
+          ],
+          "positional": true,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "profile stats",
+      "options": [
+        {
+          "default": null,
+          "dest": "task_class",
+          "flags": [
+            "--class"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "workspace",
+          "flags": [
+            "-w",
+            "--workspace"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "record append",
+      "options": [
+        {
+          "default": null,
+          "dest": "author_peer_id",
+          "flags": [
+            "--author-peer"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "body",
+          "flags": [
+            "--body"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "created_at",
+          "flags": [
+            "--created-at"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "idemp_key",
+          "flags": [
+            "--idempotency-key"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "kind",
+          "flags": [
+            "--kind"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": "[]",
+          "dest": "targets",
+          "flags": [
+            "--targets"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "record read",
+      "options": [
+        {
+          "default": 0,
+          "dest": "after",
+          "flags": [
+            "--after"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": 50,
+          "dest": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "session list",
+      "options": [
+        {
+          "default": null,
+          "dest": "cursor",
+          "flags": [
+            "--cursor"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": 20,
+          "dest": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "peer",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "session show",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "handle",
+          "flags": [
+            "handle"
+          ],
+          "positional": true,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "stream create",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "[]",
+          "dest": "members",
+          "flags": [
+            "--members"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "title",
+          "flags": [
+            "--title"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "stream list",
+      "options": [
+        {
+          "default": null,
+          "dest": "cursor",
+          "flags": [
+            "--cursor"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": 50,
+          "dest": "limit",
+          "flags": [
+            "--limit"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "stream show",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "stream_id",
+          "flags": [
+            "--stream"
+          ],
+          "positional": false,
+          "required": true,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "update",
+      "options": [
+        {
+          "default": false,
+          "dest": "update_check",
+          "flags": [
+            "--check"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": false,
+          "dest": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    }
+  ],
+  "explain_topics": [
+    "ag-recipe",
+    "api-peers",
+    "ask-basics",
+    "ask-metrics",
+    "ask-timeouts",
+    "batch-shell-crlf",
+    "caller-ownership",
+    "caller-timeout-claim-held",
+    "cc-allow-rules",
+    "collaboration",
+    "discovery-commands",
+    "exit-codes",
+    "independent-peer-votes",
+    "installed-vs-checkout",
+    "instruction-diet",
+    "invalid-arguments",
+    "monitor-states",
+    "parallel-quota",
+    "peer-subagents",
+    "report-issues",
+    "setup",
+    "store-and-upgrade",
+    "store-missing",
+    "writes-and-uncertain"
+  ],
+  "global_options": [
+    {
+      "default": ".peerhub/core.db",
+      "dest": "db",
+      "flags": [
+        "--db"
+      ],
+      "positional": false,
+      "required": false,
+      "takes_value": true
+    },
+    {
+      "default": false,
+      "dest": "json",
+      "flags": [
+        "--json"
+      ],
+      "positional": false,
+      "required": false,
+      "takes_value": false
+    },
+    {
+      "default": "==SUPPRESS==",
+      "dest": "version",
+      "flags": [
+        "--version",
+        "-v",
+        "-V"
+      ],
+      "positional": false,
+      "required": false,
+      "takes_value": false
+    }
+  ],
+  "groups": [
+    {
+      "command": "account",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "batch",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "diag",
+      "options": [
+        {
+          "default": null,
+          "dest": "plan_class",
+          "flags": [
+            "--class"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "plan_obs_db",
+          "flags": [
+            "--observation-db"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": null,
+          "dest": "plan_peers",
+          "flags": [
+            "--peer"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "plan",
+          "flags": [
+            "--plan"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "monitor",
+      "options": [
+        {
+          "default": false,
+          "dest": "allow_agy_token_use",
+          "flags": [
+            "--allow-agy-token-use"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": false,
+          "dest": "compact",
+          "flags": [
+            "--compact"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "cycles",
+          "flags": [
+            "--cycles"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "expand",
+          "flags": [
+            "--expand"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "group",
+          "flags": [
+            "--group"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": 60.0,
+          "dest": "interval",
+          "flags": [
+            "--interval-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": false,
+          "dest": "no_probe",
+          "flags": [
+            "--no-probe"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": "['cx', 'cc', 'ag']",
+          "dest": "peers",
+          "flags": [
+            "--peers"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": false,
+          "dest": "snapshot",
+          "flags": [
+            "--snapshot"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        },
+        {
+          "default": null,
+          "dest": "sys_dir",
+          "flags": [
+            "--system-dir"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": 15.0,
+          "dest": "timeout",
+          "flags": [
+            "--timeout-seconds"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        },
+        {
+          "default": "auto",
+          "dest": "view",
+          "flags": [
+            "--view"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": true
+        }
+      ]
+    },
+    {
+      "command": "observation",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "offset",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "peer",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "profile",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "record",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "session",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    },
+    {
+      "command": "stream",
+      "options": [
+        {
+          "default": "==SUPPRESS==",
+          "dest": "json",
+          "flags": [
+            "--json"
+          ],
+          "positional": false,
+          "required": false,
+          "takes_value": false
+        }
+      ]
+    }
+  ],
+  "program": "peerhub"
+}

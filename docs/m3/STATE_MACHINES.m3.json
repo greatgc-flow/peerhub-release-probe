@@ -1,0 +1,556 @@
+{
+  "version": "3.0.0",
+  "generated_at": "2026-10-06T00:00:00Z",
+  "state_machines": {
+    "SearchIndex": {
+      "states": [
+        "UNINITIALIZED",
+        "READY",
+        "REBUILDING",
+        "CORRUPTED",
+        "CLOSED"
+      ],
+      "initial": "UNINITIALIZED",
+      "terminal": [
+        "CLOSED"
+      ],
+      "transitions": [
+        {
+          "from": "UNINITIALIZED",
+          "to": "READY",
+          "allowed": true,
+          "tests": [
+            "SRC-001"
+          ]
+        },
+        {
+          "from": "READY",
+          "to": "REBUILDING",
+          "allowed": true,
+          "tests": [
+            "SRC-004"
+          ]
+        },
+        {
+          "from": "REBUILDING",
+          "to": "READY",
+          "allowed": true,
+          "tests": [
+            "SRC-004"
+          ]
+        },
+        {
+          "from": "READY",
+          "to": "CORRUPTED",
+          "allowed": true,
+          "tests": [
+            "SRC-010"
+          ]
+        },
+        {
+          "from": "CORRUPTED",
+          "to": "REBUILDING",
+          "allowed": true,
+          "tests": [
+            "SRC-010"
+          ]
+        },
+        {
+          "from": "READY",
+          "to": "CLOSED",
+          "allowed": true,
+          "tests": [
+            "SRC-011"
+          ]
+        }
+      ],
+      "gaps": [
+        "CLOSED is not enforced: close() is a no-op and the index stays usable."
+      ]
+    },
+    "MemoryItem": {
+      "states": [
+        "CANDIDATE",
+        "ACCEPTED",
+        "REJECTED",
+        "SUPERSEDED",
+        "REVOKED"
+      ],
+      "initial": "CANDIDATE",
+      "terminal": [
+        "REJECTED",
+        "SUPERSEDED",
+        "REVOKED"
+      ],
+      "transitions": [
+        {
+          "from": "CANDIDATE",
+          "to": "ACCEPTED",
+          "allowed": true,
+          "tests": [
+            "MEM-003"
+          ]
+        },
+        {
+          "from": "CANDIDATE",
+          "to": "REJECTED",
+          "allowed": true,
+          "tests": [
+            "MEM-003"
+          ]
+        },
+        {
+          "from": "ACCEPTED",
+          "to": "SUPERSEDED",
+          "allowed": true,
+          "tests": [
+            "MEM-004",
+            "MEM-007"
+          ]
+        },
+        {
+          "from": "ACCEPTED",
+          "to": "REVOKED",
+          "allowed": true,
+          "tests": [
+            "MEM-004",
+            "MEM-008"
+          ]
+        },
+        {
+          "from": "CANDIDATE",
+          "to": "SUPERSEDED",
+          "allowed": false,
+          "tests": [
+            "MEM-004"
+          ]
+        },
+        {
+          "from": "REJECTED",
+          "to": "ACCEPTED",
+          "allowed": false,
+          "tests": [
+            "MEM-004"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "RouteDecision": {
+      "states": [
+        "EVALUATING",
+        "DECIDED",
+        "EXPIRED"
+      ],
+      "initial": "EVALUATING",
+      "terminal": [
+        "EXPIRED"
+      ],
+      "transitions": [
+        {
+          "from": "EVALUATING",
+          "to": "DECIDED",
+          "allowed": true,
+          "tests": [
+            "RTG-001"
+          ]
+        },
+        {
+          "from": "DECIDED",
+          "to": "EXPIRED",
+          "allowed": true,
+          "tests": [
+            "RTG-002"
+          ]
+        },
+        {
+          "from": "EXPIRED",
+          "to": "DECIDED",
+          "allowed": false,
+          "tests": [
+            "RTG-002"
+          ]
+        }
+      ],
+      "gaps": [
+        "EXPIRED is not implemented: a decision is a frozen record with no lifecycle or expiry operation."
+      ]
+    },
+    "ApprovalLifecycle": {
+      "states": [
+        "REQUESTED",
+        "APPROVED",
+        "REJECTED",
+        "EXPIRED",
+        "CONSUMED"
+      ],
+      "initial": "REQUESTED",
+      "terminal": [
+        "REJECTED",
+        "EXPIRED",
+        "CONSUMED"
+      ],
+      "transitions": [
+        {
+          "from": "REQUESTED",
+          "to": "APPROVED",
+          "allowed": true,
+          "tests": [
+            "APP-001"
+          ]
+        },
+        {
+          "from": "REQUESTED",
+          "to": "REJECTED",
+          "allowed": true,
+          "tests": [
+            "APP-003"
+          ]
+        },
+        {
+          "from": "REQUESTED",
+          "to": "EXPIRED",
+          "allowed": true,
+          "tests": [
+            "APP-004"
+          ]
+        },
+        {
+          "from": "APPROVED",
+          "to": "CONSUMED",
+          "allowed": true,
+          "tests": [
+            "APP-001",
+            "APP-005"
+          ]
+        },
+        {
+          "from": "APPROVED",
+          "to": "EXPIRED",
+          "allowed": true,
+          "tests": [
+            "APP-004"
+          ]
+        },
+        {
+          "from": "CONSUMED",
+          "to": "CONSUMED",
+          "allowed": false,
+          "tests": [
+            "APP-005"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "PlanLifecycle": {
+      "states": [
+        "PENDING",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED",
+        "BOUNDS_EXCEEDED",
+        "CANCELLED",
+        "STOPPED"
+      ],
+      "initial": "PENDING",
+      "terminal": [
+        "COMPLETED",
+        "FAILED",
+        "BOUNDS_EXCEEDED",
+        "CANCELLED"
+      ],
+      "transitions": [
+        {
+          "from": "PENDING",
+          "to": "RUNNING",
+          "allowed": true,
+          "tests": [
+            "ORC-001"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "COMPLETED",
+          "allowed": true,
+          "tests": [
+            "ORC-001"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "ORC-008"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "BOUNDS_EXCEEDED",
+          "allowed": true,
+          "tests": [
+            "ORC-003",
+            "ORC-004"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "ORC-008"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "STOPPED",
+          "allowed": true,
+          "tests": [
+            "ORC-013"
+          ]
+        }
+      ],
+      "gaps": [
+        "BOUNDS_EXCEEDED and CANCELLED are not returned statuses: the executor raises bound exceptions and has no plan-cancel operation; it returns COMPLETED, STOPPED or FAILED."
+      ]
+    },
+    "StepLifecycle": {
+      "states": [
+        "PENDING",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED",
+        "MAY_HAVE_STARTED",
+        "SKIPPED"
+      ],
+      "initial": "PENDING",
+      "terminal": [
+        "COMPLETED",
+        "FAILED"
+      ],
+      "transitions": [
+        {
+          "from": "PENDING",
+          "to": "RUNNING",
+          "allowed": true,
+          "tests": [
+            "ORC-001"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "COMPLETED",
+          "allowed": true,
+          "tests": [
+            "ORC-001"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "ORC-008"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "MAY_HAVE_STARTED",
+          "allowed": true,
+          "tests": [
+            "ORC-005"
+          ]
+        },
+        {
+          "from": "MAY_HAVE_STARTED",
+          "to": "RUNNING",
+          "allowed": false,
+          "tests": [
+            "ORC-005"
+          ]
+        },
+        {
+          "from": "PENDING",
+          "to": "SKIPPED",
+          "allowed": true,
+          "tests": [
+            "ORC-013"
+          ]
+        }
+      ],
+      "gaps": [
+        "MAY_HAVE_STARTED -> RUNNING is forbidden except a bounded retry of an idempotent=True step without a journal."
+      ]
+    },
+    "A2ATaskLifecycle": {
+      "states": [
+        "SUBMITTING",
+        "UNCERTAIN",
+        "NOT_STARTED",
+        "ABANDONED",
+        "SUBMITTED",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "initial": "SUBMITTING",
+      "terminal": [
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "transitions": [
+        {
+          "from": "SUBMITTED",
+          "to": "RUNNING",
+          "allowed": true,
+          "tests": [
+            "A2A-007"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "COMPLETED",
+          "allowed": true,
+          "tests": [
+            "A2A-007"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "A2A-008"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "A2A-008"
+          ]
+        },
+        {
+          "from": "SUBMITTED",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "A2A-008"
+          ]
+        },
+        {
+          "from": "SUBMITTING",
+          "to": "SUBMITTED",
+          "allowed": true,
+          "tests": [
+            "A2A-013"
+          ]
+        },
+        {
+          "from": "SUBMITTING",
+          "to": "UNCERTAIN",
+          "allowed": true,
+          "tests": [
+            "A2A-013"
+          ]
+        },
+        {
+          "from": "UNCERTAIN",
+          "to": "NOT_STARTED",
+          "allowed": true,
+          "guard": "Only when the transport proves absence; HTTP TASK_NOT_FOUND leaves the task UNCERTAIN.",
+          "tests": [
+            "A2A-013"
+          ]
+        },
+        {
+          "from": "UNCERTAIN",
+          "to": "ABANDONED",
+          "allowed": true,
+          "tests": [
+            "A2A-013"
+          ]
+        },
+        {
+          "from": "NOT_STARTED",
+          "to": "SUBMITTING",
+          "allowed": true,
+          "tests": [
+            "A2A-013"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "RuntimeJobLifecycle": {
+      "states": [
+        "SUBMITTED",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "initial": "SUBMITTED",
+      "terminal": [
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "transitions": [
+        {
+          "from": "SUBMITTED",
+          "to": "RUNNING",
+          "allowed": true,
+          "tests": [
+            "RUN-003"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "COMPLETED",
+          "allowed": true,
+          "tests": [
+            "RUN-003"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "RUN-005"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "RUN-009"
+          ]
+        },
+        {
+          "from": "SUBMITTED",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "RUN-009"
+          ]
+        },
+        {
+          "from": "RUNNING",
+          "to": "RUNNING",
+          "allowed": true,
+          "tests": [
+            "RUN-013"
+          ]
+        }
+      ],
+      "gaps": []
+    }
+  }
+}

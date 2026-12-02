@@ -1,0 +1,647 @@
+"""PeerHub CLI monitor command.
+
+Composition root for the combined quota refresh and read-only diagnostic dashboard.
+"""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import closing
+from functools import lru_cache
+from importlib import resources
+import json
+import math
+import os
+import re
+import sqlite3
+import sys
+import textwrap
+from time import monotonic, sleep
+from pathlib import Path
+from typing import Any, cast
+
+from peerhub._exit_codes import INVALID_ARGUMENTS_EXIT
+from peerhub.cli.monitor_legend import MONITOR_LEGEND, POOL_LEGEND
+from peerhub.cli.monitor_refresh import (
+    MONITOR_TICK_SECONDS, agy_token_command, agy_token_stop_message, monitor_auto_probe, refresh_monitor_quota,
+)
+from peerhub.cli.support import error_line, print_warnings
+from peerhub.core.peer_kinds import QUOTA_CAPABLE_PEERS
+from peerhub.core.monitor_groups import DEFAULT_GROUPS, GROUP_DESCRIPTIONS, GROUP_IDS
+
+RUNNING_REFRESH_SECONDS = 5
+_GROUP_METAVAR = "GROUP"
+_OPEN_NEXT = "peerhub monitor --snapshot"
+
+
+class _MonitorHelpFormatter(argparse.HelpFormatter):
+    def _fill_text(self, text: str, width: int, indent: str) -> str:
+        return "\n".join(textwrap.fill(line, width, initial_indent=indent, subsequent_indent=indent)
+                         for line in text.splitlines())
+
+
+def _lead_reader(**facts: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The lead sessions of the registered Claude Code folders (#376 A-1); looked up at call time, so tests isolate it."""
+    from peerhub.extensions import lead_sessions
+    return lead_sessions.read_leads(lead_sessions.lead_dirs(os.environ), **facts)
+
+
+def register_monitor_parser(subparsers: Any) -> None:
+    groups = [f"  {group}: {meaning}" for group, meaning in GROUP_DESCRIPTIONS.items()]
+    p = subparsers.add_parser("monitor", help="Watch committed quota evidence and diagnostics",
+                             epilog="\n".join(("Group meanings (--group):", *groups, "", POOL_LEGEND, *MONITOR_LEGEND)),
+                             formatter_class=_MonitorHelpFormatter)
+    p.add_argument("--interval-seconds", dest="interval", type=float, default=60.0,
+                   help="Run watch cycles every N s (positive seconds, default %(default)s). "
+                        "On supported TTYs, the countdown redraws at most 1 Hz.")
+    p.add_argument("--cycles", type=int, default=None,
+                   help="Number of cycles (default: 1 when stdout is not a TTY, until interrupted on a TTY; 0 = until interrupted everywhere)")
+    p.add_argument("--peers", nargs="+", default=list(QUOTA_CAPABLE_PEERS),
+                   help=f"Peers to refresh quota for during watch (default: {' '.join(QUOTA_CAPABLE_PEERS)})")
+    p.add_argument("--no-probe", action="store_true",
+                       help="Disable automatic quota refresh on a TTY (also PEERHUB_MONITOR_PROBE=off)")
+    p.add_argument("--timeout-seconds", dest="timeout", type=float, default=15.0,
+                   help="Probe timeout in seconds (default %(default)s)")
+    p.add_argument("--json", action="store_true", help="Emit schema 2.0 JSON for a snapshot or NDJSON for watch")
+    p.add_argument("--allow-agy-token-use", action="store_true",
+                   help="Keep collecting after agy /usage or /credits consumed model tokens")
+    p.add_argument("--view", choices=["auto", "rich", "plain"],
+                   default=os.environ.get("PEERHUB_MONITOR_VIEW") or "auto",
+                   help="Dashboard style: auto (rich on a TTY), rich (colour), plain (ASCII override for ambiguous-width box glyphs, ▲▼ and █ in Korean/East-Asian locales). Set PEERHUB_MONITOR_VIEW=plain for a lasting ASCII fix (auto|rich|plain; explicit --view wins). Both show PACE; VT TTY redraws at most 1 Hz; non-TTY appends completed frames; TTY without VT appends without escapes")
+    p.add_argument("--system-dir", dest="sys_dir", type=Path,
+                   help="Explicit portable provider installation directory")
+    p.add_argument("--group", action="append", choices=tuple(GROUP_DESCRIPTIONS), default=None, metavar=_GROUP_METAVAR,
+                   help="Select groups for a snapshot or watch (repeatable, see group meanings below). "
+                        "Use --expand for detailed sections. JSON also has a top-level `alerts` list (id, ask) "
+                        "whatever the groups; ask alerts need the activity group.")
+    p.add_argument("--snapshot", action="store_true", help="Render one read-only grouped snapshot without refreshing providers")
+    layout = p.add_mutually_exclusive_group()
+    layout.add_argument("--compact", action="store_true", help="Render the compact dashboard (default)")
+    layout.add_argument("--expand", action="store_true", help="Render detailed grouped sections with bars, pace and forecasts, including quota notes")
+    actions = p.add_subparsers(dest="monitor_action")
+    inspect = actions.add_parser("open", help="Read the stored prompt for a RUNNING ask ID")
+    inspect.add_argument("id", help="Ask ID shown in the RUNNING row, or an alert id (CODE:ASK) from the JSON alerts list")
+    inspect.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    repair = actions.add_parser("repair", help="Release dead asks and rebuild monitor projections from durable evidence")
+    repair.add_argument("--chunk-size", type=int, default=500, help="Bounded delivery read chunk (1-5000)")
+    repair.add_argument("--json", action="store_true")
+    abandon = actions.add_parser("abandon", help="Inspect or close a stranded STARTED ask", allow_abbrev=False)
+    abandon.add_argument("--stream", required=True, metavar="STREAM_ID", help="Stream containing the stranded ask")
+    abandon.add_argument("--ask", required=True, metavar="RECORD_ID", help="Prompt record ID from diag health")
+    abandon.add_argument("--apply", action="store_true", help="Record the closure. Without this flag, show a read-only preview.")
+    abandon.add_argument("--cause", metavar="TEXT", help="Cause to record with --apply")
+    abandon.add_argument("--queue", choices=("keep", "cancel"), help="Disposition of the listed queued prompts with --apply")
+    abandon.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+
+
+def validate_monitor_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.view not in {"auto", "rich", "plain"}:
+        parser.error("PEERHUB_MONITOR_VIEW must be auto, rich or plain")
+    if not math.isfinite(args.interval) or not args.interval > 0:
+        parser.error("--interval-seconds must be a finite positive number")
+    if args.cycles is not None and args.cycles < 0:
+        parser.error("--cycles must be >= 0")
+    if not math.isfinite(args.timeout) or not args.timeout > 0:
+        parser.error("--timeout-seconds must be a finite positive number")
+    if (getattr(args, "expand", False) or getattr(args, "compact", False)) and args.json:
+        option = "--expand" if getattr(args, "expand", False) else "--compact"
+        parser.error(f"{option} applies to human dashboard output and cannot be combined with --json")
+
+
+@lru_cache(maxsize=32)
+def _cached_profiles(workspace: str, fingerprints: tuple[tuple[str, str, int, int], ...]) -> list[dict[str, Any]]:
+    from peerhub.extensions.adapters.profiles import META_KEYS, list_profiles
+
+    profiles = list_profiles(Path(workspace), include_meta=True)
+    for profile in profiles:
+        fields: dict[str, dict[str, Any]] = profile["fields"]
+        card: dict[str, dict[str, Any]] | None = profile["card"]
+        sources = {field["source"] for field in (*fields.values(), *(card or {}).values())}
+        profile["_definition_layer"] = next((layer for layer, *_ in reversed(fingerprints) if layer in sources), None)
+        for key in META_KEYS:
+            fields.pop(key)
+    return profiles
+
+
+@lru_cache(maxsize=4)
+def _usable_rows_cached(store: str, minute: int) -> tuple[dict[str, Any], ...]:
+    """The usable-reply rows of the window, read at most once a minute per store (the frame redraws every second).
+    A failed read raises, so it is not cached and the next frame tries again."""
+    from peerhub.extensions.profile_stats import usable_by_profile
+
+    del minute  # part of the cache key only
+    return tuple(usable_by_profile(store))
+
+
+def _usable_rows(store: Path) -> list[dict[str, Any]]:
+    from peerhub.core.schema_version import SchemaVersionError
+
+    if not store.is_file():
+        return []
+    try:
+        return list(_usable_rows_cached(str(store), int(monotonic() // 60)))
+    except (OSError, ValueError, sqlite3.Error, SchemaVersionError):  # storage errors are sqlite3.Error subclasses
+        return []
+
+
+def _profile_fingerprints(workspace: Path) -> tuple[tuple[str, str, int, int], ...]:
+    global_root = Path(os.environ.get("PEERHUB_CONFIG_HOME") or Path.home() / ".peerhub/config")
+    paths = [("packaged", Path(str(resources.files("peerhub.config_data").joinpath("model-defaults.toml")))),
+             ("global", global_root / "models.toml"), ("workspace", workspace / ".peerhub/config/models.toml")]
+    result: list[tuple[str, str, int, int]] = []
+    for layer, path in paths:
+        try:
+            stat = path.stat()
+            result.append((layer, str(path), stat.st_mtime_ns, stat.st_size))
+        except FileNotFoundError:
+            result.append((layer, str(path), 0, 0))
+    return tuple(result)
+
+
+@lru_cache(maxsize=4)
+def _monitor_exclusions(fingerprints: tuple[tuple[str, str, int, int], ...]) -> str:
+    from peerhub.extensions.adapters.profiles import dispatch_exclusions
+    # The caller workspace and both owner files are part of the cache key.
+    peers = sorted(dispatch_exclusions())
+    return "excluded (workspace policy): " + ", ".join(peers) if peers else ""
+
+
+def _render_human_frame(payload: dict[str, Any], *, view: str, width: int,
+                        height: int | None, color: bool, expand: bool = False,
+                        links: bool = False,
+                        nearest_store: str | None = None) -> str:
+    from peerhub.cli.monitor_links import file_link_url, monitor_links_enabled
+    from peerhub.cli.monitor_layout import FRAME_TRAILING_ROWS
+    from peerhub.cli.monitor_view import render_grouped_frame
+
+    unicode_ok = view != "plain" and (sys.stdout.encoding or "").lower().startswith("utf")
+    # A5: separately from the decoration, text cells keep every character this stream can encode (not only on UTF).
+    text_encoding = sys.stdout.encoding or None
+    from peerhub.cli.store_select import DEFAULT_DB_PATH, env_override_note, select_store
+    selection = payload.get("store_selection", {})
+    store_path = Path(str(selection.get("path") or ".peerhub/core.db")).resolve()
+    workspace = store_path.parent.parent if store_path.parent.name == ".peerhub" else store_path.parent
+    profile_urls: dict[str, str] = {}
+    try:
+        fingerprints = _profile_fingerprints(workspace)
+        profiles = _cached_profiles(str(workspace), fingerprints)
+        if view == "rich" and links and monitor_links_enabled(os.environ):
+            urls = {layer: file_link_url(path) for layer, path, _, _ in fingerprints}
+            profile_urls = {profile["profile"]: url for profile in profiles
+                            if (url := urls.get(profile.get("_definition_layer") or ""))}
+    except (OSError, ValueError):
+        profiles = []
+    nearest = select_store(DEFAULT_DB_PATH, use_env=False) if nearest_store is None else None
+    try:
+        policy = _monitor_exclusions(_profile_fingerprints(Path.cwd()))
+    except (OSError, ValueError) as exc:
+        policy = f"profile_config_error: {exc}"
+    payload = {**payload, "configured_profiles": profiles, "_profile_urls": profile_urls, "_dispatch_policy": policy,
+               "_nearest_store_path": (nearest.path if nearest is not None and nearest.source == "discovered"
+                                        else nearest_store),
+               "_store_note": env_override_note(str(store_path), selection.get("source")),
+               "_usable_rows": _usable_rows(store_path)}
+    return render_grouped_frame(payload, view="plain" if view == "plain" else "rich",
+                                color=color, unicode=unicode_ok, width=width,
+                                height=None if height is None else height + FRAME_TRAILING_ROWS,
+                                expand=expand, text_encoding=text_encoding,
+                                links=links, tty=sys.stdout.isatty())
+
+
+def _read_failed(payload: dict[str, Any]) -> bool:
+    """True when a selected group could not be read (exit code 4). A store that never had a quota refresh is not such
+    a case: the read model gives its capacity group as read with no observations, for the human frame and for --json."""
+    groups_obj: object = payload.get("groups")
+    groups = cast(dict[str, Any], groups_obj) if isinstance(groups_obj, dict) else {}
+    return any(isinstance(group, dict) and cast(dict[str, Any], group).get("status") == "ERROR"
+               for group in groups.values())
+
+
+def run_monitor(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    validate_monitor_args(parser, args)
+    if args.cycles is None:
+        args.cycles = 0 if sys.stdout.isatty() else 1
+    requested: list[str] = list(dict.fromkeys(args.group or []))
+    if "all" in requested and len(requested) > 1:
+        parser.error("--group all cannot be combined with other group IDs")
+    selected = list(GROUP_IDS) if "all" in requested else sorted(requested, key=GROUP_IDS.index)
+    if not selected:
+        selected = list(DEFAULT_GROUPS)
+    preference = {"status": "OK", "source": "command" if requested else "packaged", "reason": None}
+    if args.snapshot:
+        provided_options = cast(set[str], getattr(args, "_provided_options", set[str]()))
+        conflicts = provided_options & {
+            "--interval-seconds", "--cycles", "--peers", "--timeout-seconds",
+            "--allow-agy-token-use", "--system-dir",
+        }
+        if conflicts:
+            parser.error("--snapshot cannot be combined with watch or collection options: " + ", ".join(sorted(conflicts)))
+        return _run_monitor_snapshot(args, selected, preference)
+    return _run_monitor_grouped_watch(args, selected, preference)
+
+
+def _run_monitor_grouped_watch(args: argparse.Namespace, selected: list[str], preference: dict[str, Any]) -> int:
+    """Emit selected grouped snapshots while retaining quota refresh cadence and safety stops."""
+    from peerhub.cli.store_select import report_missing_store
+    db_source = getattr(args, "db_source", None)
+    is_explicit = db_source in ("explicit", "env")
+    if report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+        return 5
+    nearest_store: str | None = None
+    nearest_store_resolved = False
+
+    def get_nearest_store() -> str | None:
+        nonlocal nearest_store, nearest_store_resolved
+        if not nearest_store_resolved:
+            from peerhub.cli.store_select import DEFAULT_DB_PATH, select_store
+            nearest = select_store(DEFAULT_DB_PATH, use_env=False, allow_process=False)
+            nearest_store = nearest.path if nearest.source == "discovered" else None
+            nearest_store_resolved = True
+        return nearest_store
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+    from peerhub.extensions.monitor_alerts import merge_activity_frame
+    from peerhub.core.schema_version import SchemaVersionError
+    from peerhub.core.store import storage_errors
+    from peerhub._console import FrameOutput, use_color
+    output = FrameOutput(interactive=not args.json, anchor_rows=True, alternate=args.cycles == 0)
+    auto_probe = monitor_auto_probe(args)
+    effective_view = ("rich" if output.live else "plain") if args.view == "auto" else args.view
+    color = effective_view == "rich" and use_color(output.live, os.environ)
+    links = color and output.vt
+    expand = bool(getattr(args, "expand", False))
+    last_payload: dict[str, Any] | None = None
+    last_frame_monotonic = 0.0
+
+    def read_groups(groups: list[str]) -> dict[str, Any]:
+        try:
+            with storage_errors():
+                return render_monitor_frame(args.db, groups, human=not args.json, sys_dir=getattr(args, "sys_dir", None),
+                                            lead_reader=_lead_reader)
+        except SchemaVersionError:
+            return {"schema_version": "2.0", "status": "FAILED", "groups": {},
+                    "errors": {"schema": "SchemaVersionError"}}
+
+    def read_frame() -> dict[str, Any]:
+        nonlocal last_payload, last_frame_monotonic
+        payload = read_groups(selected)
+        payload.update({"selected_groups": selected, "available_groups": list(GROUP_IDS),
+                       "preference": preference,
+                       "store_selection": {"path": str(args.db), "source": getattr(args, "db_source", "unknown")}})
+        last_payload = payload
+        last_frame_monotonic = monotonic()
+        return payload
+
+    def read_code(payload: dict[str, Any]) -> int:
+        if _read_failed(payload):
+            error_line("diag_unavailable", "Monitor evidence could not be read", "peerhub diag health")
+            return 4
+        errors_obj: object = payload.get("errors")
+        errors = cast(dict[str, Any], errors_obj) if isinstance(errors_obj, dict) else {}
+        if "schema" in errors:
+            error_line("schema_version_error", "Unsupported database schema", "peerhub guide")
+            return 6
+        return 0
+
+    def emit(cycle: int, phase: str, refresh: dict[str, Any]) -> int:
+        payload = read_frame()
+        if output.live and refresh.get("status") not in (None, "NOT_STARTED"):
+            warnings = refresh.get("warnings", [])
+            warning_count = len(cast(list[Any], warnings)) if isinstance(warnings, list) else 0
+            payload["refresh_state"] = (f"REFRESH {refresh['status']}"
+                                         + (f" · {warning_count} warnings" if warning_count else ""))
+            if warning_count:
+                payload["refresh_warnings"] = warnings
+        if args.json:
+            print(json.dumps({"schema_version": "2.0", "cycle": cycle, "phase": phase, "refresh": refresh,
+                              "snapshot": payload}, ensure_ascii=True, separators=(",", ":")), flush=True)
+        else:
+            width, height = output.geometry() if output.live else (output.width(), 24)
+            output.write(_render_human_frame(payload, view=effective_view, width=width,
+                                             height=_live_rows(height, alternate=output.alt_screen) if output.live else None,
+                                             color=color,
+                                             expand=expand, links=links,
+                                             nearest_store=get_nearest_store()))
+        return read_code(payload)
+
+    def redraw(state: str | None = None, *, live_refresh: dict[str, Any] | None = None) -> None:
+        """Redraw the latest activity and age the quota facts since their full read, consistently in line 1 and POOLS."""
+        if last_payload is None:
+            return
+        display = dict(last_payload)
+        if state is not None:
+            display["refresh_state"] = state
+        display["display_elapsed_seconds"] = max(0.0, monotonic() - last_frame_monotonic)
+        if live_refresh is not None:
+            display["_live_refresh"] = live_refresh
+        width, height = output.geometry()
+        output.write(_render_human_frame(display, view=effective_view, width=width,
+                                         height=_live_rows(height, alternate=output.alt_screen) if output.live else None,
+                                         color=color,
+                                         expand=expand, links=links,
+                                         nearest_store=get_nearest_store()))
+
+    def watch_live() -> int:
+        nonlocal last_payload
+        from peerhub.cli.monitor_refresh import RefreshJob, RefreshSchedule, read_quota_readings, required_quota_pools
+
+        collect = auto_probe
+        peers = tuple(cast(list[str], getattr(args, "peers", list(QUOTA_CAPABLE_PEERS))))
+        required = required_quota_pools(args.db, peers) if collect else dict.fromkeys(peers, set[str]())
+        schedule = RefreshSchedule(required)
+        job: RefreshJob | None = None
+        job_started = 0.0
+        next_read = next_tick = monotonic()
+        activity_interval = min(RUNNING_REFRESH_SECONDS, args.interval)
+        next_activity = next_tick if "activity" in selected else math.inf
+        heartbeat = 0
+        warnings: list[str] = []
+        try:
+            while True:
+                tick = monotonic()
+                redraw_due = tick >= next_tick
+                completed = job if redraw_due and job is not None and job.done() else None
+                payload = None
+                if redraw_due and (completed is not None or tick >= next_read):
+                    if report_missing_store(args.db, json_output=False, selected=is_explicit, source=db_source):
+                        return 5
+                    payload = read_frame()
+                    if collect:
+                        readings = read_quota_readings(args.db)
+                        schedule.update(readings, monotonic())
+                    if next_activity != math.inf:
+                        next_activity = tick + activity_interval
+                    if tick >= next_read:
+                        next_read = tick + args.interval
+                elif tick >= next_activity:
+                    activity = read_groups(["activity"])
+                    if "schema" in activity.get("errors", {}):
+                        return 6
+                    if last_payload is not None:
+                        last_payload = merge_activity_frame(last_payload, activity)
+                    next_activity = tick + activity_interval
+                if not redraw_due:
+                    sleep(max(0.0, min(next_tick, next_activity) - monotonic()))
+                    continue
+                now = monotonic()
+                stop = False
+                if completed is not None:
+                    job = None
+                    if completed.result is not None:
+                        schedule.completed(completed.peers, completed.result, now)
+                        warnings = completed.result.get("warnings", [])
+                        stop = bool(agy_token_command(completed.result) and not args.allow_agy_token_use)
+                    elif not completed.cancelled():
+                        schedule.deferred(completed.peers, now)
+                schema_error = payload is not None and "schema" in (payload.get("errors") or {})
+                if collect and job is None and not stop and not schema_error and (due := schedule.due(now)):
+                    job = RefreshJob.start(args, due, required=required,
+                                           retry=tuple(peer for peer in due if schedule.failed(peer)))
+                    job_started = now
+                if last_payload is not None:
+                    last_payload["refresh_warnings"] = warnings
+                redraw("STOPPED · AGY TOKEN USE" if stop else None, live_refresh={
+                    "heartbeat": heartbeat, "selected_pools": required,
+                    "next_in": schedule.next_in(now) if collect else None,
+                    "peers": job.peers if job is not None else (), "elapsed": now - job_started,
+                    "failed_ago": schedule.failed_ago(now), "retry_in": schedule.retry_in(now),
+                })
+                if stop:
+                    return 1
+                if payload is not None and read_code(payload) == 6:
+                    return 6
+                heartbeat += 1
+                next_tick = tick + MONITOR_TICK_SECONDS
+                sleep(max(0.0, min(next_tick, next_activity) - monotonic()))
+        finally:
+            if job is not None:
+                job.stop()
+
+    if not Path(args.db).exists() and report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+        return 5
+    try:
+        if not args.json and args.cycles == 0 and sys.stdout.isatty():
+            return watch_live()
+        if args.json or sys.stdout.isatty():
+            code = emit(0, "initial", {"status": "NOT_STARTED"})
+            if code == 6:
+                return code
+        done = 0
+        last_refresh_code = 0
+        next_deadline = monotonic() + args.interval
+        while True:
+            if report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+                return 5
+            result = None
+            if auto_probe:
+                result = refresh_monitor_quota(args, (lambda: redraw("REFRESHING")) if output.live else None)
+            if result is not None:
+                last_refresh_code = 1 if result["status"] != "OK" else 0
+                refresh = {"status": result["status"], "warnings": result.get("warnings", []),
+                           "observations": len(result.get("observations", []))}
+                if not args.json and not output.live:
+                    print(f"refresh: {result['status']}", file=sys.stderr, flush=True)
+                    print_warnings(result)
+                token_command = agy_token_command(result)
+                if token_command and not args.allow_agy_token_use:
+                    message = agy_token_stop_message(token_command)
+                    if output.live and last_payload is not None:
+                        redraw("STOPPED · AGY TOKEN USE")
+                    else:
+                        print(message, file=sys.stderr, flush=True)
+                    return 1
+            else:
+                refresh = {"skipped": True}
+            code = emit(done, "complete", refresh)
+            done += 1
+            if code == 6:
+                return code
+            if args.cycles > 0 and done >= args.cycles:
+                return code or last_refresh_code
+            remaining = next_deadline - monotonic()
+            if remaining > 0 and output.live:
+                while remaining > 0:
+                    sleep(min(1.0, remaining))
+                    remaining = next_deadline - monotonic()
+                    if remaining > 0:
+                        redraw()
+            elif remaining > 0:
+                sleep(remaining)
+            now = monotonic()
+            while next_deadline <= now:
+                next_deadline += args.interval
+    except KeyboardInterrupt:
+        return 0
+    except (FileNotFoundError, sqlite3.Error):
+        if report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+            return 5
+        raise
+    finally:
+        output.close()
+
+
+def _run_monitor_snapshot(args: argparse.Namespace, selected: list[str], preference: dict[str, Any]) -> int:
+    from peerhub.cli.store_select import report_missing_store
+
+    db_source = getattr(args, "db_source", None)
+    is_explicit = db_source in ("explicit", "env")
+    if report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+        return 5
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+    from peerhub.core.schema_version import SchemaVersionError
+    from peerhub.core.store import storage_errors
+    expand = bool(getattr(args, "expand", False))
+    try:
+        with storage_errors():
+            payload = render_monitor_frame(args.db, selected, human=not args.json, sys_dir=getattr(args, "sys_dir", None),
+                                           lead_reader=_lead_reader)
+    except SchemaVersionError:
+        payload = {"schema_version": "2.0", "status": "FAILED", "selected_groups": selected,
+                   "errors": {"schema": "SchemaVersionError"}}
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))
+        else:
+            _print_grouped_snapshot(payload, args.view, expand=expand)
+        error_line("schema_version_error", "Unsupported database schema", "peerhub guide")
+        return 6
+    payload["selected_groups"] = selected
+    payload["available_groups"] = list(GROUP_IDS)
+    payload["preference"] = preference
+    payload["store_selection"] = {"path": args.db, "source": getattr(args, "db_source", "unknown")}
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=True, separators=(",", ":")))
+    else:
+        _print_grouped_snapshot(payload, args.view, expand=expand)
+    if _read_failed(payload) or payload["status"] == "FAILED":
+        error_line("diag_unavailable", "Monitor evidence could not be read", "peerhub diag health")
+        return 4
+    return 0
+
+
+LIVE_ROW_MARGIN = 2  # the command line stays on screen above a normal-screen frame
+
+
+def _live_rows(height: int, *, alternate: bool = False) -> int:
+    """Rows the frame may use on the selected screen."""
+    return max(0, height if alternate else height - LIVE_ROW_MARGIN)
+
+
+def _print_grouped_snapshot(payload: dict[str, Any], view: str, expand: bool = False) -> None:
+    """Render a human dashboard from one schema 2.0 snapshot."""
+    from peerhub._console import FrameOutput, use_color
+    tty = sys.stdout.isatty()
+    output = FrameOutput(interactive=tty, overwrite=False)
+    try:
+        effective_view = ("rich" if output.vt else "plain") if view == "auto" else view
+        color = effective_view == "rich" and use_color(output.vt, os.environ)
+        links = color and output.vt
+        bounded = tty and (expand or output.vt)
+        width, height = output.geometry() if bounded else (output.width(), 24)
+        effective_height = _live_rows(height) if bounded else None
+        frame = _render_human_frame(payload, view=effective_view, width=width,
+                                    height=effective_height, color=color, expand=expand,
+                                    links=links)
+        sys.stdout.write(frame)
+        sys.stdout.flush()
+    finally:
+        output.close()
+
+
+def run_monitor_repair(args: argparse.Namespace) -> int:
+    from peerhub.cli.store_select import report_missing_store
+    db_source = getattr(args, "db_source", None)
+    is_explicit = db_source in ("explicit", "env")
+    if report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+        return 5
+    from peerhub.extensions.bridge_ledger import reap_dead_asks
+    from peerhub.extensions.delivery_projection_rebuild import rebuild_delivery_projections
+    try:
+        released = reap_dead_asks(args.db) if 1 <= args.chunk_size <= 5000 else 0
+        result = rebuild_delivery_projections(args.db, chunk_size=args.chunk_size)
+        result["released_dead_asks"] = released
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        result = {"status": "ERROR", "reason": type(exc).__name__}
+        if args.json:
+            print(json.dumps(result, ensure_ascii=True, separators=(",", ":")))
+        error_line("storage_corrupt", str(result["reason"]), "peerhub diag health")
+        return 4
+    print(json.dumps(result, ensure_ascii=True, separators=(",", ":")) if args.json else "\n".join(f"{key}: {value}" for key, value in result.items()))
+    return 0
+
+
+def run_monitor_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.monitor_action == "abandon":
+        from peerhub.cli.store_select import report_missing_store
+        from peerhub.core.schema_version import SUPPORTED_SCHEMA_VERSION, SchemaVersionError, future_schema_message
+        from peerhub.extensions.ask import open_ask_snapshot
+        from peerhub.extensions.bridge_recovery import apply_abandon, preview, read_abandon_generation
+
+        if args.apply and (not (args.cause or "").strip() or args.queue is None):
+            raise ValueError("--apply requires --cause TEXT and --queue keep|cancel")
+        db = Path(args.db).resolve()
+        if report_missing_store(str(db), json_output=args.json, selected=args.db_source in ("explicit", "env"), source=args.db_source):
+            return 5
+        generation = read_abandon_generation(db)
+        with closing(open_ask_snapshot(db)) as conn:
+            conn.execute("BEGIN")
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            if version > SUPPORTED_SCHEMA_VERSION:
+                raise SchemaVersionError(future_schema_message(version, SUPPORTED_SCHEMA_VERSION))
+            inspection = preview(conn, args.stream, args.ask, generation)
+        # On apply, show the exact snapshot before entering the writer transaction. JSON stdout stays one document.
+        if not args.apply or inspection["status"] == "preview":
+            print(json.dumps(inspection, ensure_ascii=True, indent=None if args.json else 2),
+                  file=sys.stderr if args.apply and args.json else sys.stdout, flush=True)
+        if args.apply:
+            result = apply_abandon(db, inspection, args.cause, args.queue)
+            print(json.dumps(result, ensure_ascii=True, indent=None if args.json else 2))
+        return 0
+    if args.monitor_action == "repair":
+        return run_monitor_repair(args)
+    if args.monitor_action == "open":
+        from peerhub.cli.store_select import report_missing_store
+        from peerhub.core.schema_version import SchemaVersionError
+        from peerhub.extensions.monitor_queries import read_ask_prompt
+
+        db_source = getattr(args, "db_source", None)
+        is_explicit = db_source in ("explicit", "env")
+        if report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source):
+            return 5
+        ask_id = args.id
+        if ":" in ask_id:  # an alert id (`a1:rec-...`, from `monitor --json` alerts[].id): resolve it to its ask (#544)
+            from peerhub.extensions.monitor_alerts import alert_ask
+            from peerhub.extensions.monitor_read_model import render_monitor_frame
+            try:
+                # The groups the alerts come from: ask alerts need activity, pool and account alerts need capacity.
+                ask, why = alert_ask(render_monitor_frame(args.db, ["activity", "capacity"], sys_dir=getattr(args, "sys_dir", None))["alerts"],
+                                     ask_id)
+            except SchemaVersionError:
+                error_line("schema_version_error", "Unsupported database schema", "peerhub guide")
+                return 6
+            except (sqlite3.Error, ValueError) as exc:
+                error_line("diag_unavailable", f"Could not read the alerts ({type(exc).__name__})", "peerhub diag health")
+                return 4
+            if ask is None:
+                error_line("ask_not_found", why, _OPEN_NEXT)
+                return 1
+            ask_id = ask
+        try:
+            found, prompt = read_ask_prompt(args.db, ask_id)
+            decoded = json.loads(prompt) if prompt is not None else None  # validate in both output modes
+            payload = {"id": args.id, "prompt": decoded} if args.json and prompt is not None else None
+        except SchemaVersionError:
+            error_line("schema_version_error", "Unsupported database schema", "peerhub guide")
+            return 6
+        except (sqlite3.Error, ValueError) as exc:
+            error_line("diag_unavailable", f"Could not read the stored prompt ({type(exc).__name__})", "peerhub diag health")
+            return 4
+        if not found:
+            hint = (f" ({args.id} is an alert code; open an alert by its id, `alerts[].id` in `peerhub monitor --snapshot --json`)"
+                    if re.fullmatch(r"a[0-9]+", args.id) else "")
+            error_line("ask_not_found", f"Unknown ask ID {args.id!r}{hint}", _OPEN_NEXT)
+            return 1
+        if prompt is None:
+            error_line("invalid_arguments", "Ask ID has no stored prompt", _OPEN_NEXT)
+            return INVALID_ARGUMENTS_EXIT
+        print(json.dumps(payload, ensure_ascii=True) if args.json else prompt)
+        return 0
+    return run_monitor(args, parser)

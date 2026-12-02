@@ -1,0 +1,143 @@
+# PeerHub commands
+
+Use `peerhub COMMAND --help` for the current flags and defaults. Put the global `--db PATH` before the command. See [store selection](config-hierarchy.md#store).
+
+## Core primitives
+
+The [Core contract](m1_spec/01_M1/CORE_CONTRACT.md) defines the data model. Try the [Core recipe](../README.md#core-recipe) without contacting a provider.
+
+| Command | Purpose |
+|---|---|
+| `peer` | Manage peer identities. |
+| `peer register` | Register `--peer ID` with an optional `--adapter ADAPTER`. |
+| `peer get` | Read the identity named by `--peer ID`. |
+| `peer show` | Alias of `peer get`. |
+| `peer list` | Page through peers with `--limit` and `--cursor`. |
+| `stream` | Manage ordered streams. |
+| `stream create` | Create `--stream ID` with optional `--members PEER ...`. |
+| `stream show` | Read the stream named by `--stream ID`. |
+| `stream list` | Page through streams with `--limit` and `--cursor`. |
+| `record` | Work with immutable entries. |
+| `record append` | Append a record to a stream. |
+| `record read` | Read from `--stream ID` using `--after POSITION` and `--limit N`. |
+| `offset` | Inspect or advance a peer's progress. |
+| `offset get` | Read the position and revision for `--peer ID --stream STREAM`. |
+| `offset advance` | Set `--position N` for `--peer ID --stream STREAM` using `--revision REV`. |
+
+Read from position 0 to start at the beginning. Advance to the position you actually read using the revision returned by `offset get`.
+
+## Ask
+
+| Command | Purpose |
+|---|---|
+| `ask` | Send a prompt to a peer or preview it with `--dry-run`. |
+| `outcome` | Record whether an ask was accepted, rejected, or retried. |
+
+`peerhub ask PEER "prompt"` accepts positional text or UTF-8 files supplied with `--query-file PATH` (alias `--prompt-file`). Repeat the option to join files in command-line order with one blank line between them. The monitor uses the last file for its prompt link when that file is eligible. Use `--dry-run` to inspect the resolved ask without writing or contacting a provider.
+
+```powershell
+peerhub ask <peer> --query-file NOW.md --query-file task.md --writable --stream handoff --request-id handoff-1
+```
+
+- **Profiles.** Use a qualified `--profile PEER.NAME` to choose a [configured profile](config-hierarchy.md#model-profiles). `--model` and `--effort` override the binding. See [batch planning](batch.md) for choosing a tier and [API peers](api-credits.md) for provider-specific constraints.
+- **Streams and retries.** Choose a dedicated `--stream` for each new task and target one peer per stream. CLI peers default to `peer:<id>:chat`; API peers default to `peer:<id>:<request-id>`. Use a new `--request-id` for each new ask and reuse it for retries of the same ask. A changed prompt, binding or session selector can conflict. An uncertain execution blocks the stream pending reconciliation.
+- **Sessions.** CLI peers reuse the latest compatible retained session for the peer and stream or start fresh with bounded catch-up. Use `--fresh` to force a new generation with catch-up, or `--session HANDLE` to select exactly one retained session. See the [retained session contract](implementation/RETAINED_SESSIONS.md) for compatibility, replay and receipts.
+- **Execution.** `--workspace` (or `-w`) sets the provider's working directory. `--writable` is off by default. A read-only `ag` ask runs in agy's plan mode (#512). Repeat `--add-dir DIR` for additional existing workspace roots on cc, ag or writable cx asks. On cx resume the adapter passes writable-roots config. The prompt record lists the roots as `add_dirs` and the session binding includes them (#517). A writable native ask reports `workspace_changes` in JSON (`status`, `count`, `files` with `path` and `change`, `head_changed`, `partial`, `summary`) and a `changed:` line on stderr: the Git differences observed in its workspace, not their author; a replay with the same request ID reports `unavailable` (#515). Every cc, cx and ag delivery process gets `PEERHUB_PEER` (its CLI kind) and `PEERHUB_STREAM`, so project hooks can tell it from the owner's session; version, help, transport and quota probes do not (#514). CLI ask JSON carries the selected `launch_options` when delivery evidence exists. See [adapter limits](adapters/peer-cli-reference.md#sandbox-and-event-limits). See [guidance](guidance-reference.md#ask_uncertain) before retrying after a timeout. `--timeout-seconds` defaults to 600. `--silence-timeout-seconds` is optional and `--max-output-bytes` defaults to 1,000,000. `--author-peer` sets the recorded prompt author.
+- **Waiting.** An ask waits for the peer to finish and prints the reply and session line. For long asks, see `peerhub explain ask-timeouts`.
+- **Receipt.** Text asks print a receipt to stderr on a terminal unless `PEERHUB_NO_RECEIPT=1`. Use `--json` for fields such as `requested_record_id`, `session` and `error`. Follow the [marking rule](feedback-loop.md#the-loop). The receipt's `mark if unusable:` part and `outcome_command` in `--json` give the command `peerhub outcome <id> <rejected|retried>`. Explicit `accepted` marks are also recorded. `--class C` (vote, review, lookup, plan, implement, other) records the kind of work so `profile stats --class C` compares like with like. A resume of a session at or above its resumed-turn budget (`[stream_budget] resumed_turns`, default 12) is refused before any provider call with `stream_heavy`; start fresh with a handoff, or pass `--allow-heavy` (recorded). When a provider refuses for quota with a relative reset (`Resets in 50m`), the ask records a zero-remaining reading of the profile's shortest covering pool; until the reset or a newer probe reading, an ask to a profile on that pool is refused before any provider call with `quota_blocked` (exit 2; pick another pool from `diag --plan`). A new ask on a stream whose earlier turn is uncertain returns `pending_earlier_record` (`processed_status: blocked_uncertain`, `prompt_stored: false`) and stores no prompt. The turn that reaches the budget reports `stream_budget` in JSON and a notice on stderr. With `--writable`, `--expect-paths GLOB` (repeatable, shell-style, `*` also crosses `/`) reports changed files outside the globs, both ends of a rename, as `scope_breach` in JSON, or as one stderr line in text mode; a replay reports it `unavailable`.
+- **Final result.** Add `--final-only` to print one compact JSON object when the ask finishes, with `response`, `status`, `requested_record_id` and the `session` handle. Unavailable values are null. This mode skips live reply output and the terminal receipt. Warnings and recovery hints still go to stderr. It takes precedence over `--json` and requires an executing ask.
+
+CLI dispatch for default ag, cx and cc accounts also attempts to refresh quota when evidence is missing or older than 15 minutes. It waits at most one second for the refresh.
+
+## Diagnostics and observation
+
+`peerhub diag` reads the store and committed evidence once. AI agents read `peerhub diag --plan` each turn and before launch. When asks finished in the last 24 hours, the plan's text ends with `usable 24h (failed/asks, in/ok): ...`. It shows usable rate, failed over finished asks and input tokens per usable reply by profile in at most 200 bytes, cut at a profile boundary with `+N`. For a read-only human view, use `peerhub monitor --snapshot`. For a live TTY watch with probes, use [monitor](monitor.md).
+
+| Command | Reads |
+|---|---|
+| `diag` | Read committed evidence. With `--plan`, show per-pool `spend` (PACE <= -10), `hold`, `rest` (PACE > +20 or forecast exhausts before reset) or `blocked`, with quota, pace, budget per hour, exhaustion/reset and live machine load. Decisions use unrounded PACE. Repeat `--peer PEER` to match observation subjects exactly. Built-in aliases and adapters registered in the selected store determine which policies and profiles apply. The plan supports plain text and JSON. |
+| `diag quota` | Stored quota and rate-limit evidence, filtered by `--peer`, `--pool` or `--max-age-seconds`. Missing evidence is `UNKNOWN`. |
+| `diag health` | Store selection and health, or a stream's health. With `--stream ID`, `health` judges the session of the stream's latest peer (or `--peer PEER`): verdict `OK`, `HEAVY` (resumed turns at the budget), `DRIFTED` (the workspace HEAD moved since the session's last turn), `TAINTED` (the session was lost) or `UNKNOWN`, with reasons, an action (`resume`, `delta`, `handoff+fresh`, `fresh`) and the facts, including the last model call's context where the peer reports it (ag). Text adds one `health:` line. |
+| `diag permissions` | Static check of each peer CLI's tool rules (chainable agy command rules, readers that open any path, workspace outside agy `trustedWorkspaces`, network in writable Codex lanes, broad Claude allow rules). Never runs a provider; exit 4 when a peer has a finding. `--json` adds a `fixes` list per peer (replacement rule, deny rule, setting or rule to remove); `update --plan` runs it after an upgrade. See [permissions](permissions.md). |
+| `diag readiness` | Cached profile readiness. `READY` requires fresh positive verified quota and a matching terminal delivery. A pool's remaining value expires at its reset even when its observation is still fresh. |
+| `diag running` | Lease-active asks, with caller relation `mine`, `other` or `unknown`. The peer filter applies before the limit. A lease can outlast the process. See [caller ownership](lessons.md#identify-your-sessions-running-asks-caller-ownership). |
+| `diag integrity` | Full SQLite integrity check, which may take time. |
+
+Use `--observation-db PATH` with `diag --plan` or `diag quota` to read observations from another store. These commands exit 5 if the observation store is missing. Without an override, the selected store supplies observations. With an existing observation store and a missing selected store, `diag --plan` still reports the observations and shows the active ask count as unknown (`load.active: null` in JSON). See [parallel planning](batch.md#choosing-profiles-and-concurrency-manual) for pool ranking and launch sizing.
+
+Use `diag --plan --json` for scripts. Each pool includes its identity, its own left percentage (`left_pct`), effective left percentage (`effective_left_pct`), `PACE(pp)` (`pace_pt`), `BUDGET%/h` (`target_pct_per_hour`), effective `action`, limiting pool (`binding`), reason, its own reset and the effective reset after parent limits. JSON preserves numeric precision. `health` reports the pool's own state (after any scoped weekly parent cap) and `action` reports the effective gated action. When known, `remaining_step` and `effective_remaining_step` give the respective reporting steps as fractions (0.01 for whole percents). Plan text shows effective LEFT with up to two decimals and no trailing zeros, lists pools whose displayed LEFT has a reporting step, and uses `—` (`?` in ASCII) for an unknown value. The top-level `load` includes lease-active asks and current machine resources. A window with unknown remaining quota keeps its own refresh status and contributes no weekly gate. A window the plan omits stays `n/a` after it ages. A provider-disabled window is `n/a` until its TTL. A probe that could not tell (UNKNOWN or ERROR) keeps the pool's last conclusive reading in the plan (#504).
+
+Bare `diag --json` preserves the observation payload's reporting step and relative reset when supplied. Text diagnostics label an elapsed exhaustion estimate `past est.`.
+
+| Command | Purpose |
+|---|---|
+| `observation` | Collect provider evidence. |
+| `observation refresh` | Write refreshed quota and account evidence. This may contact providers. |
+
+Refresh only the stale pool that would change your decision. Use the refresh command printed in the plan, such as `peerhub observation refresh --peers <peer>`, then reread `peerhub diag --plan`. `--system-dir PATH` points to a portable provider installation. The probe timeout defaults to 15 seconds and doubles at 80% CPU load or higher. See [what each probe consumes](implementation/OBSERVATION_PROBES.md).
+
+## Monitor
+
+| Command | Purpose |
+|---|---|
+| `monitor` | Watch the dashboard or read one frame with `--snapshot`. See the [monitor guide](monitor.md). |
+| `monitor open` | Read a stored prompt with the short ID from RUNNING, e.g. `peerhub monitor open ID`. |
+| `monitor repair` | Release dead leases and rebuild monitor projections from durable evidence. |
+| `monitor abandon` | With `--stream STREAM_ID --ask RECORD_ID`: preview the stranded ask, recorded and current HEAD, changed files and queued prompts. The store needs a readable generation marker and confirmed process cleanup. Claim expiry alone does not prove cleanup. Add `--apply --cause TEXT` and choose `--queue keep` or `--queue cancel` to record closure. |
+
+## Accounts, profiles, and sessions
+
+| Command | Purpose |
+|---|---|
+| `account` | Manage [account-bound peers](accounts.md). |
+| `account bind` | Bind a new peer to a Claude Code or Codex account root. |
+| `account list` | List account bindings. |
+| `account show` | Inspect one account binding. |
+| `profile` | Inspect [configured profiles and measurements](config-hierarchy.md#model-profiles). |
+| `profile check` | Check models, efforts, fallback seats and measurement age. Report installed CLI versions with local and packaged profile revisions. `--offline` skips provider CLI probes. |
+| `profile list` | List effective profiles. |
+| `profile show` | Display one profile's resolved values and their sources. |
+| `profile stats` | Read stored ask measurements by profile (usable replies `OK%`, pool points per usable reply); `--class C` counts only asks of that task class. |
+| `session` | Inspect retained sessions. |
+| `session list` | List retained sessions, optionally filtered by peer or stream. |
+| `session show` | Show the retained session for one handle. |
+
+## Compatibility
+
+PeerHub keeps these forms for existing callers. Use the canonical forms in new
+commands, code, and documentation.
+
+| Compatibility form | Canonical form | Why it stays |
+|---|---|---|
+| Short profile IDs such as `standard` | Qualified `<profile>` for the selected `<peer>` | Existing asks and batch manifests can keep their provider-relative profile names. |
+| Profile alias `cx.deepthink` | `--profile cx.effort --effort high` with packaged defaults | Existing commands can keep the alias. A terminal text ask using it can print a deprecation notice. |
+| Hidden `--format` on `peer list`, `profile list`, `profile show`, `session list`, `session show`, and `stream list` | `--json` for `--format json`, or the default human output for `--format auto` and `--format table` | Existing scripts can keep their output selection. |
+| Python export `peerhub.cli.app.with_writable` | `peerhub.cli.ask_cmd.with_writable` | Existing Python callers can keep their import. The helper inserts `--writable` before the `--` separator or appends it when there is no separator. |
+
+Pass `--effort xhigh` to opt in for a review after a verified miss at `high`.
+
+## Batch
+
+| Command | Purpose |
+|---|---|
+| `batch` | Manage [parallel asks](batch.md). |
+| `batch run` | Run a flat manifest or validate it with `--dry-run`. Execution spends quota. `--prompt-file F --to PEER[:PROFILE]` (repeatable) is the one-command consultation: one fresh read-only task per target, each in its own empty folder under the store, with optional `--class` and `--timeout-seconds`; it replaces the manifest. |
+
+`batch run --responses` includes every completed reply in the report. Dry runs show no replies.
+
+## Guide and explain
+
+| Command | Purpose |
+|---|---|
+| `guide` | Print the offline quick reference. |
+| `explain` | Look up lessons, profiles, or outcome codes offline. |
+
+`peerhub guide` gives the offline quick reference. Bare `peerhub explain`, `peerhub explain list`, and `peerhub explain lessons` list the current lesson IDs. Look up an ID, an alias, an outcome code, an exact profile with `peerhub explain <profile>`, or free words such as `peerhub explain quota pace`. Each old lesson name in a cluster opens the full entry, so `peerhub explain monitor-view` opens `monitor-states`. Both commands support `--json`. Run `peerhub explain exit-codes` for process exit codes and stdout/stderr behavior. See the [lookup order and lesson catalog](lessons.md).
+
+## Update
+
+| Command | Purpose |
+|---|---|
+| `update` | Check for a release or plan an upgrade. |
+
+See [Upgrade](../README.md#upgrade) for `peerhub update --check`, `peerhub update --plan` and the installed-package upgrade procedure.

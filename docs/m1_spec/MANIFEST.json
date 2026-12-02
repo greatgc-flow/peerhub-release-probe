@@ -1,0 +1,669 @@
+{
+  "schema_version": 1,
+  "package": "PeerHub_VerySimple_MasterRoadmap_FINAL_R9_20261005",
+  "generated_on": "2026-10-05",
+  "revision": "R9",
+  "baseline_commit": "4a6994e7f73933a30c5d4e8ee538cd7d736f06ce",
+  "files": [
+    {
+      "path": "01_M1/ACCEPTANCE_DOD.md",
+      "bytes": 2182,
+      "sha256": "f9add1a92d6b7ddaa2067a135c4b95a83858d38d307dc07860f71ad7cff064c9"
+    },
+    {
+      "path": "01_M1/BOUNDARY_MAP.md",
+      "bytes": 967,
+      "sha256": "7042cf30c186c267e5e3867f18fc776288cb9c818d52c72dc8ef04f97381b5ba"
+    },
+    {
+      "path": "01_M1/CORE_CONTRACT.md",
+      "bytes": 769,
+      "sha256": "fa4534ae05f42d59280096ad8b66c847f1403fa9cbb793f7e1386336e0295fbc"
+    },
+    {
+      "path": "01_M1/FEEDBACK_LOOP.md",
+      "bytes": 1590,
+      "sha256": "de4d9c9bd104c3eb566fb15de6048850fd342471e4f4c2f42231fce454aed00f"
+    },
+    {
+      "path": "01_M1/LONG_HORIZON_CONTINUITY.md",
+      "bytes": 1732,
+      "sha256": "f52f056eb20c9e8d40fa3884dc09afeef5697f0ec9b97f26a3729e0924ed0240"
+    },
+    {
+      "path": "01_M1/M1_CHARTER_SCOPE.md",
+      "bytes": 637,
+      "sha256": "3bc0af5010d4efbc5096dc3e95387b4253ee34d52911a3e27e8beac6060a2130"
+    },
+    {
+      "path": "01_M1/MIGRATION_CUTOVER.md",
+      "bytes": 656,
+      "sha256": "9263aa7cba75cf1f77933ad76a667b38d26b3bb781fe5bf9255ba1b69465f8be"
+    },
+    {
+      "path": "01_M1/OBSERVATION_AND_DIAG.md",
+      "bytes": 1558,
+      "sha256": "b6b3866639306ebd4d1db57a7650189c19a489c99f3000700a46dcc24375b5a0"
+    },
+    {
+      "path": "01_M1/PEER_CARDINALITY_RESOURCE_POOL.md",
+      "bytes": 867,
+      "sha256": "46b5120da42847157ffd927452bbe06687f694d127afad797ea79eb88ec26bf5"
+    },
+    {
+      "path": "01_M1/PERSISTENCE_CONCURRENCY.md",
+      "bytes": 769,
+      "sha256": "3cb7a6fb067267f890de1d519f1d2a4e764e7912be9cd99d05bb7503d312c961"
+    },
+    {
+      "path": "01_M1/SESSION_BRIDGE.md",
+      "bytes": 1742,
+      "sha256": "b29b4953154278df55038cdac05aa657a695778c65a3406d407a7fc8ac93edb8"
+    },
+    {
+      "path": "01_M1/SKILLS_CATALOG_SECOND_BRAIN.md",
+      "bytes": 1401,
+      "sha256": "ff30a12ea863348e91fbdb1c20f6b34f527b8071822364c09d510f2b35251caf"
+    },
+    {
+      "path": "01_M1/STREAM_RECORD_OFFSET.md",
+      "bytes": 1570,
+      "sha256": "a8f49c94fcb1b82ae341c7dd00c1b9a9d00eb8f7c7c8f3185668b4c16198ca02"
+    },
+    {
+      "path": "02_EXTENSIONS/EXTENSION_CATALOG.md",
+      "bytes": 2217,
+      "sha256": "102b0025ab6da7aff37cfb080fb169c1ce1b4180a7f8ed2ea3318438c27157f7"
+    },
+    {
+      "path": "02_EXTENSIONS/FUTURE_MILESTONE_FRAMEWORK.md",
+      "bytes": 1137,
+      "sha256": "9847e5100021b7eb7ba6136c06e19f4329823bf049c567e5a60517363efc6d64"
+    },
+    {
+      "path": "02_EXTENSIONS/OSS_STANDARD_SUBSTITUTION.md",
+      "bytes": 980,
+      "sha256": "534b0a8f869eda355ce55f1aeb90341e662aefb6dcc1f7df44019df4ab8f9f27"
+    },
+    {
+      "path": "03_STANDARDS/ORIGINAL_LINKS.md",
+      "bytes": 5316,
+      "sha256": "a5d3c7ee05825da9cfc822f6b496920a9a90f48e1241837d6df42c56fd58c967"
+    },
+    {
+      "path": "03_STANDARDS/STANDARDS_DECISION_TABLE.md",
+      "bytes": 5183,
+      "sha256": "18695c9d12526b9addd4095a1083d185d9775f950f43885a60ed15d55479e0ad"
+    },
+    {
+      "path": "03_STANDARDS/standards_registry.json",
+      "bytes": 11653,
+      "sha256": "817452783e468e49243c33ba9f856a46a5e7184edf80f51c945270587e548a0e"
+    },
+    {
+      "path": "04_SCHEMAS/README.md",
+      "bytes": 962,
+      "sha256": "9d6c66305e8cb43d081a762f80ada2816d4084f0f576a4792ed346feb21d7833"
+    },
+    {
+      "path": "04_SCHEMAS/examples/extension-manifest.example.json",
+      "bytes": 226,
+      "sha256": "1bebb38c7c7669cd29d029d3f43ea4c4fcb8a3b81e1b05e3bc512d20f4329213"
+    },
+    {
+      "path": "04_SCHEMAS/examples/peer-observation.example.json",
+      "bytes": 343,
+      "sha256": "3dfbdc6a9b7967c0a2e69ab2484c8d670e79eaa9de05e16531d4c64711e5f8c0"
+    },
+    {
+      "path": "04_SCHEMAS/examples/record.example.json",
+      "bytes": 479,
+      "sha256": "fcd4034cbcfd069507efddb1d14567d0d184def2e0b8ca321c95c43ea521b873"
+    },
+    {
+      "path": "04_SCHEMAS/extension-manifest.schema.json",
+      "bytes": 754,
+      "sha256": "b826dfb02aae908d8a14e972c7ac85c8fc19e1d08c1560778edacaa912a621dc"
+    },
+    {
+      "path": "04_SCHEMAS/future/harness-target.schema.json",
+      "bytes": 1041,
+      "sha256": "3034d550e170c69c23622d69ebab6791ba81b0ad337b52a2cd96fecfadcbfc16"
+    },
+    {
+      "path": "04_SCHEMAS/future/memory-record.schema.json",
+      "bytes": 1218,
+      "sha256": "1bde349ffb22abb42117cd5eba86f68ed2be742058705ec481ce70b00cfbba54"
+    },
+    {
+      "path": "04_SCHEMAS/model-catalog.schema.json",
+      "bytes": 2033,
+      "sha256": "5e7c62aecf5f476d72f95948c69ca80646304a09ae2b03b64c7dd0446e87c7ec"
+    },
+    {
+      "path": "04_SCHEMAS/offset.schema.json",
+      "bytes": 685,
+      "sha256": "fbef560efa029321d5c4ccfdb29732d90aab4c76d4b9dd1234eabab4f4a03fae"
+    },
+    {
+      "path": "04_SCHEMAS/peer-observation.schema.json",
+      "bytes": 1195,
+      "sha256": "88b64846a24a93ebbfc1d4ceb168e89116de61699b2cb3f6abbb664ccf680f9d"
+    },
+    {
+      "path": "04_SCHEMAS/peer.schema.json",
+      "bytes": 713,
+      "sha256": "38177cee8c7f6dabc4b2c14512eadf9d966534a5cec2b67e77d530105459694c"
+    },
+    {
+      "path": "04_SCHEMAS/record.schema.json",
+      "bytes": 1640,
+      "sha256": "3d9c4b8526433c20f368de5f875cbe466789c527b4fbbb0052931eee65105a1f"
+    },
+    {
+      "path": "04_SCHEMAS/resource-pool.schema.json",
+      "bytes": 699,
+      "sha256": "1d4fe5bd2728c04f3abe989b746844680030e5a94510da9f0bb0831001ad1674"
+    },
+    {
+      "path": "04_SCHEMAS/skill-catalog.schema.json",
+      "bytes": 1441,
+      "sha256": "9abbb22ea36b3b3ba12672e45dde43a2e0c76975880632dbfde2da7ec5c407db"
+    },
+    {
+      "path": "04_SCHEMAS/stream.schema.json",
+      "bytes": 969,
+      "sha256": "47b9845e8d024db5398a342e4ba09497f8c33b181e437579f94c22c1e5821fc3"
+    },
+    {
+      "path": "06_GUIDES/DEVELOPER_IMPLEMENTATION_GUIDE.md",
+      "bytes": 826,
+      "sha256": "5d5d7abf8425fc2b23ef840e0828f5ca9343eb783dda0af35986c619f1555ab9"
+    },
+    {
+      "path": "06_GUIDES/EXTENSION_AUTHORING_GUIDE.md",
+      "bytes": 483,
+      "sha256": "60327b3879f99ce763c223440dbce28100258c938cbab08fec54fad5e974dc4f"
+    },
+    {
+      "path": "06_GUIDES/HARNESS_PROTOCOL_GUIDE.md",
+      "bytes": 512,
+      "sha256": "418622cfbcb007ff011eb1144c725ec6082cd74d7ecedbe96a76f2651540b19e"
+    },
+    {
+      "path": "06_GUIDES/SECOND_BRAIN_GUIDE.md",
+      "bytes": 494,
+      "sha256": "19bf6e2d569217f166292ee183fe43b9f6ca1f073c15c3be3365dae33bc158ce"
+    },
+    {
+      "path": "06_GUIDES/SKILL_CATALOG_GUIDE.md",
+      "bytes": 718,
+      "sha256": "f79124215fce6adefaaa041e6fbdb38870cd5fbf859eabfdb55d1d6138853949"
+    },
+    {
+      "path": "06_GUIDES/TEST_RELEASE_GUIDE.md",
+      "bytes": 1163,
+      "sha256": "caa88755850e952fbfede11516a946b6d7e7cbfc21d954214957dcceec5f0c2e"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/EXCEPTION_CATALOG.json",
+      "bytes": 21398,
+      "sha256": "bf5b9d449604dd4ef56d3790109eff76125623cf2a78f6905f2546ee4efa6eee"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/FIXTURES_FAKES_HARNESS.md",
+      "bytes": 2218,
+      "sha256": "21d70bb8e0fdb03c7b6ca894c588ba63133e1d7324c85b07cbcb43a66e11a95d"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/INTERACTION_MATRIX.json",
+      "bytes": 8166,
+      "sha256": "b0182292f681f680b13000d3304fdd49362b7467df73bb7b75ba76ed6a86440d"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/PYTEST_LAYOUT_AND_COMMANDS.md",
+      "bytes": 952,
+      "sha256": "c27fdcb6f263cc0991378509ee796cc2bb0ef8a03116b098a9e290fead04ce8a"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/README.md",
+      "bytes": 1553,
+      "sha256": "2e60a87dbc495acdd06c61258e796b018b6af8ebc7601f3f073f7fb85e0abf53"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/RECURSIVE_MECE_MODEL.json",
+      "bytes": 1758,
+      "sha256": "64e8e8d249f66f9c9980fbb3efdf3e4cf0f30d94eb5e36522867eb7af1515e36"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/RECURSIVE_MECE_MODEL.md",
+      "bytes": 1306,
+      "sha256": "a993ecca4250372dcbe9928a014081e5cc8a0ce530372bf3d78190a2049e2dbd"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/RED_SEQUENCE.md",
+      "bytes": 1895,
+      "sha256": "84386865d100cb35ec1c8c1e53f469fe2fb8ca879ed4fcbf9fe3c4db7c24fc3a"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/RELEASE_GATE_MATRIX.md",
+      "bytes": 1130,
+      "sha256": "116f497b827db0814c7c71dc13a810f6113a078c52877077ed77e299c0c7ec2f"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/STATE_MACHINE_COVERAGE.json",
+      "bytes": 9688,
+      "sha256": "8bde0d7d149d201e8291673543bff163519074f4aacf693d47bbe3a127087202"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/TEST_DECISIONS_AND_OPTIONS.md",
+      "bytes": 9310,
+      "sha256": "c1a1dfef535dfccba1616f22334cb309f58499cb1e20c152b063345dc4f379a5"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/TEST_HARNESS_PORT.md",
+      "bytes": 2069,
+      "sha256": "5400b1c4a44a83461baa479e6497fa30e6cc9f30e4c4137dc9c9466bf5cef947"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/TEST_RELEASE_GATE_MAP.json",
+      "bytes": 24365,
+      "sha256": "31e9b632ac1b6352a98b434ec79c96284631e2058e85c040091a0977511e8893"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/TEST_STRATEGY.md",
+      "bytes": 2438,
+      "sha256": "07e7ada3f64fe088ea5148e3ff7fbb78a37b570be714a2725bdd76e957ee6a48"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/exception-catalog.schema.json",
+      "bytes": 1616,
+      "sha256": "b824a3c69c3701e2621fb512a887baf5b027536ff42ee7fd016e3c3d36bc6e33"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/interaction-matrix.schema.json",
+      "bytes": 1475,
+      "sha256": "199ff7f5a370fb294e1319f17863ecfa2cf79990f96c2689bae9e230aade2aeb"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/recursive-mece-model.schema.json",
+      "bytes": 901,
+      "sha256": "f3ef513d0467ec1918117a651e543354d8ea8fa059b0c15c44b62c1409944c0f"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/requirements.json",
+      "bytes": 49106,
+      "sha256": "3f12cd2bf6c48025afe380a247630ab9c56bcf00224e0b5f49a442274aa5b163"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/requirements.schema.json",
+      "bytes": 1995,
+      "sha256": "1d4a0305d0794301c2ff47bae2b004c3c23bec06dbd03b818ac1f7e33f7b89db"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/state-machine-coverage.schema.json",
+      "bytes": 2256,
+      "sha256": "997c51a85493edeee616654b9a933d6aeae5613b2c91440a4670232b9d9509c4"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/test-catalog.json",
+      "bytes": 173102,
+      "sha256": "8a5a6f4be99be91a90ea440224b8f6c229a5156c241eacf24371a4e94ad8081e"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/test-catalog.schema.json",
+      "bytes": 3204,
+      "sha256": "53177784166bc9728b7ba6e3969dbab1b8f33ef56bc4c4eeb2fb0259f44f1244"
+    },
+    {
+      "path": "06_GUIDES/TEST_SET/test-release-gate-map.schema.json",
+      "bytes": 997,
+      "sha256": "a7cec2eae1c874054877b8f323e45d02f4e12ff58e978bcb46b9375d38ae9b5e"
+    },
+    {
+      "path": "07_AUDIT/CURRENT_M1_IMPLEMENTATION_SNAPSHOT_20261005.json",
+      "bytes": 1819,
+      "sha256": "915ef7db50c3e34933b6a72318c8f2d5100b94eadcd5ea8467860768afd0e4df"
+    },
+    {
+      "path": "07_AUDIT/CURRENT_REPO_COMMAND_MAP_20261003.json",
+      "bytes": 11410,
+      "sha256": "6d01371b5e88a8eb707ffb00a86ec87de685686de7b96f911de4dedbf2890961"
+    },
+    {
+      "path": "07_AUDIT/CURRENT_REPO_FINDINGS.md",
+      "bytes": 1537,
+      "sha256": "667bb48f703d050396f59182758e4c2b48db1246b7f76f460a01255eabf1a408"
+    },
+    {
+      "path": "07_AUDIT/FINAL_CROSSCHECK_R9.md",
+      "bytes": 361,
+      "sha256": "57425cc2ef9b342b2fdd0993bfba300bed21cbb5299d6933823871cfa6e886e8"
+    },
+    {
+      "path": "07_AUDIT/FINAL_RECURSIVE_AUDIT.md",
+      "bytes": 7268,
+      "sha256": "4dda7634519d1b47c3d71b371729578520a8eca8806aeeba4c575a28b161ad3b"
+    },
+    {
+      "path": "07_AUDIT/SOURCE_EVIDENCE_MATRIX.md",
+      "bytes": 2112,
+      "sha256": "9e42a15a3a685180db22908ad5f4a998dc2201c86c9474b19a7283deeb8abdd1"
+    },
+    {
+      "path": "07_AUDIT/final_audit.csv",
+      "bytes": 4772,
+      "sha256": "42dd3461c73de6b47248b3859e52254ce0802c76d97f2fe223f19a3bca940b7a"
+    },
+    {
+      "path": "08_LIFECYCLE/CLOSED_LOOP_OPERATING_MODEL.md",
+      "bytes": 3423,
+      "sha256": "bd99212c371cfffa8d42fa6fed684996ffbc738b61d218aa4f9e454c4b4bd033"
+    },
+    {
+      "path": "08_LIFECYCLE/DEPRECATION_EXTENSION_LIFECYCLE.md",
+      "bytes": 1045,
+      "sha256": "4e42aee8054d2b079c6cca4fbfafb93ebd37cb0fbb64e3699fabe9c32b993ad8"
+    },
+    {
+      "path": "08_LIFECYCLE/EVIDENCE_RETENTION_AND_AUDIT.md",
+      "bytes": 1773,
+      "sha256": "741b693b43a4e581057ec43b91e86744e92e9d0d6d2562c18951288597a65dbf"
+    },
+    {
+      "path": "08_LIFECYCLE/FEEDBACK_TRIAGE_AND_LEARNING.md",
+      "bytes": 1611,
+      "sha256": "7b9ef1af33c82aa4db9f7247fbd7b222ab14c5fd47d21abeca2155be61776ccc"
+    },
+    {
+      "path": "08_LIFECYCLE/INCIDENT_PROBLEM_CHANGE.md",
+      "bytes": 1343,
+      "sha256": "841c235adf28ce42376a335f0f17e71731de2129b4f6943ebac5a6a1b7bf55b7"
+    },
+    {
+      "path": "08_LIFECYCLE/INVARIANT_CATALOG.md",
+      "bytes": 1326,
+      "sha256": "d759ea99bec27bbd8e63256db4256e236bbeb90154ba0f25afc5596cb36669be"
+    },
+    {
+      "path": "08_LIFECYCLE/OPERATIONS_OBSERVABILITY_SLO.md",
+      "bytes": 1774,
+      "sha256": "15d5239bf909ae4055a4f44162570ec150f75e1f0cbcb81c0c5b8cae13379607"
+    },
+    {
+      "path": "08_LIFECYCLE/POST_RELEASE_REVIEW.md",
+      "bytes": 1157,
+      "sha256": "3fab93ba043fa8ada849430b8e9e34a9e26cb2dd3bfcc0907e7c5acc617eea5e"
+    },
+    {
+      "path": "08_LIFECYCLE/README.md",
+      "bytes": 2120,
+      "sha256": "7b7dcb766d1445a4877838647a5bf056c1666f4b3f1608428a0c5506a51472b9"
+    },
+    {
+      "path": "08_LIFECYCLE/RELEASE_PROMOTION_ROLLBACK.md",
+      "bytes": 2422,
+      "sha256": "d0d2b0d9ee3a37e98982ea6def01535ce2edf5c30b876b7e4e13719f2703d84e"
+    },
+    {
+      "path": "08_LIFECYCLE/RUNBOOKS/DATA_CORRUPTION_MIGRATION_RUNBOOK.md",
+      "bytes": 549,
+      "sha256": "601e394912c6572fb2485800a8296461ed62697f93cca7a6dac6d4680f8c6221"
+    },
+    {
+      "path": "08_LIFECYCLE/RUNBOOKS/INCIDENT_RUNBOOK.md",
+      "bytes": 534,
+      "sha256": "d13345042f0ec8d24a43c925da008d691c8fa1ec9fe1c5c58387610a54a3e8e1"
+    },
+    {
+      "path": "08_LIFECYCLE/RUNBOOKS/PROVIDER_MODEL_DRIFT_RUNBOOK.md",
+      "bytes": 446,
+      "sha256": "bced7cac13c5713c3f7c3d54f4fedb455e2fcbaaefdb2b4b31f7a42070561871"
+    },
+    {
+      "path": "08_LIFECYCLE/RUNBOOKS/RELEASE_RUNBOOK.md",
+      "bytes": 473,
+      "sha256": "c4c5c74dd0bd4efc9a83af3521d4aa23cfcf5154329df59b16667f49122d70ce"
+    },
+    {
+      "path": "08_LIFECYCLE/RUNBOOKS/ROLLBACK_RUNBOOK.md",
+      "bytes": 460,
+      "sha256": "6856cfe0084787e4533a89d4806d7a167b21e7670b7d7975b662f722a93eacda"
+    },
+    {
+      "path": "08_LIFECYCLE/TEMPLATES/ACCEPTED_RISK_OR_DEFERRED.md",
+      "bytes": 398,
+      "sha256": "4e2d02e8ff68c1a8d9df2dc4d5635e3d0c6d751a74b41542b2255f7ff61ebeb9"
+    },
+    {
+      "path": "08_LIFECYCLE/TEMPLATES/FEEDBACK_RECORD.md",
+      "bytes": 703,
+      "sha256": "f91f3b53ad6420df2351a152e9734e17fa475228fcb394bf5089f73bab75ef36"
+    },
+    {
+      "path": "08_LIFECYCLE/TEMPLATES/POST_INCIDENT_REVIEW.md",
+      "bytes": 524,
+      "sha256": "3aa46114c1ef343adf727514eed5245901d0e8f507be76b78a24fa043e7246b0"
+    },
+    {
+      "path": "08_LIFECYCLE/TEMPLATES/RELEASE_EVIDENCE_INDEX.md",
+      "bytes": 577,
+      "sha256": "fc647fc9aa30411d2fd62f89163149119e7c2dbdc53a58fbda33455aea93b900"
+    },
+    {
+      "path": "08_LIFECYCLE/closed-loop.json",
+      "bytes": 5711,
+      "sha256": "7be4b7f9f8b694886d5b3db0c6d77922f571bd0b0ac3119d4067a9348d4e002f"
+    },
+    {
+      "path": "08_LIFECYCLE/closed-loop.schema.json",
+      "bytes": 2838,
+      "sha256": "dce032d13adbcf497238ceed0e9beb93830412db2e6703c6636eb7211c9a7273"
+    },
+    {
+      "path": "08_LIFECYCLE/gate-evidence-policy.json",
+      "bytes": 1060,
+      "sha256": "96fa73b7cf88e92b1d0a9189cc2cf03548e8cefc9f60c7ce644017c488019882"
+    },
+    {
+      "path": "08_LIFECYCLE/gate-evidence-policy.schema.json",
+      "bytes": 1971,
+      "sha256": "d13ec8a656c367487445afbb0e23cc2be5aa3dc41cc1c39e05e2b3b2cad59137"
+    },
+    {
+      "path": "08_LIFECYCLE/release-gates.json",
+      "bytes": 1926,
+      "sha256": "d9f0b09a5ec7db67f5bcb7ec8fa21b0fdc1ae2043907f4dd5aab4ce630010b9d"
+    },
+    {
+      "path": "08_LIFECYCLE/release-gates.schema.json",
+      "bytes": 1364,
+      "sha256": "7eba9227fe51cb1316f17fc17114a6a98d0cd23cb6b3294a653d02a00c930fbe"
+    },
+    {
+      "path": "08_LIFECYCLE/signal-routing.json",
+      "bytes": 5479,
+      "sha256": "75ddfdd5ef1f1c3112f6ccdd7d158629858c0b2bee07fdb15aac3590f558f01e"
+    },
+    {
+      "path": "08_LIFECYCLE/signal-routing.schema.json",
+      "bytes": 1968,
+      "sha256": "876dd5cd86b8c77641f33e0e0712fb1257977af76a9c6c37735502b33485f839"
+    },
+    {
+      "path": "09_ROADMAP/CAPABILITY_MILESTONE_MATRIX.md",
+      "bytes": 1531,
+      "sha256": "7b34709d6e3a0ac2e4b8b3a0c52fc662d2fcc39516e56282d0e301000252d814"
+    },
+    {
+      "path": "09_ROADMAP/M1_PUBLIC_CLI_CUTOVER_GATE.md",
+      "bytes": 1499,
+      "sha256": "ed659ef30e2da1585b714b081f722ed25509afce40a2e4fa430a4060eb6b615d"
+    },
+    {
+      "path": "09_ROADMAP/M2_DETAILED_PRE_TDD_REVIEW.md",
+      "bytes": 3719,
+      "sha256": "9fcbdbaaf7ae14ea9365dbe6ca278d904f393b0ae2d557ba82e5d4cf022322df"
+    },
+    {
+      "path": "09_ROADMAP/M2_DURABLE_WORK_CONTINUITY.md",
+      "bytes": 2875,
+      "sha256": "c05d9c8f145fe71c8e1296abbf59eafa1fdf784e4592d3f79644392d6f1c5f36"
+    },
+    {
+      "path": "09_ROADMAP/M2_M3_PRE_IMPLEMENTATION_CONTRACT.md",
+      "bytes": 851,
+      "sha256": "4179100da0ee0e2c1cc523e1064c70df121cdda3b3f88258a5b0230c40eaece2"
+    },
+    {
+      "path": "09_ROADMAP/M3_DETAILED_PRE_TDD_REVIEW.md",
+      "bytes": 3112,
+      "sha256": "d31438591b6502c198c701148a0d844003814f8764c52d4b276102aa7ce37378"
+    },
+    {
+      "path": "09_ROADMAP/M3_FEDERATED_INTELLIGENT_COLLABORATION.md",
+      "bytes": 2394,
+      "sha256": "2a7cc593c824cb5f3e404ac0df000c0d9f141160bf87feada80bc74bbe5914d0"
+    },
+    {
+      "path": "09_ROADMAP/MILESTONE_GATES.md",
+      "bytes": 1082,
+      "sha256": "37caff63b20ccfb10b7c9eae7ede74fdf12c09bfbccbea08765b3a91ddfcd210"
+    },
+    {
+      "path": "09_ROADMAP/OPTIONAL_CAPABILITY_TRACKS.md",
+      "bytes": 1980,
+      "sha256": "2a8aed5270961bc50c078aeefc46d3b7580eae52ce557b1ecff7107f119f54a5"
+    },
+    {
+      "path": "09_ROADMAP/PEERHUB_MASTER_ROADMAP.md",
+      "bytes": 7170,
+      "sha256": "6acdbc1312cb8843a58326680ac388a7a96c6c6e0aed0676d97915d37c1db129"
+    },
+    {
+      "path": "09_ROADMAP/README.md",
+      "bytes": 1189,
+      "sha256": "fa83c11275966a6a68f93c7815c2cabd676935ee8432578f27e7987b77efca7d"
+    },
+    {
+      "path": "09_ROADMAP/roadmap.json",
+      "bytes": 13595,
+      "sha256": "6cd11b3ec90a16d3ffd7004e11f6307ab447daeaf0099d21543b7b015e39a814"
+    },
+    {
+      "path": "09_ROADMAP/roadmap.schema.json",
+      "bytes": 4993,
+      "sha256": "dfd1314ffa17bb6113edc333bb8bfb491e47755be8c3077af30e731527d7bb52"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/CLI_MAPPING.md",
+      "bytes": 381,
+      "sha256": "23ac7e1a445a359e99141455f6113344bd71faaf54d705ea3e7893b526b142ff"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/COMPONENT_STRUCTURE_MAPPING.md",
+      "bytes": 896,
+      "sha256": "ead03726a18d2bb55ac4c77bcd3ea2c9c4ea935809dbf38ef87b0809cbbe3afd"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/CONFORMANCE_MATRIX.md",
+      "bytes": 3160,
+      "sha256": "c62f2b4f7a56928c7f61d6d546fb70fd3a2133f6c6872f2a49c3bf9d791789b1"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/STANDARDIZATION_EXCEPTIONS.md",
+      "bytes": 432,
+      "sha256": "1c7875aa3cfea45e890d0704257e0b5e9c498ff91e68abbaeb78f0446eb95981"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/UNIFIED_STANDARD_SNAPSHOT.json",
+      "bytes": 13437,
+      "sha256": "ead3f6a17970f5b687cc12cded1d98066e69c4574c4dc7dce66a6c7d787c8907"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/component-register.schema.json",
+      "bytes": 3166,
+      "sha256": "9f869a58e5349bf1ad94741948fef6f48cd0624a7fe46b6fa0e3ceb080fec4a3"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/component-registry.json",
+      "bytes": 8198,
+      "sha256": "58c567a001104567f19b1e51dee6241c9d9f9277db95cf62f47398b922e574a4"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/product-conformance.json",
+      "bytes": 5712,
+      "sha256": "23ee8c0187bad3860ea5d542cff50f9214e6e31b0aa4483dc4772f8ae32e7565"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/product-conformance.schema.json",
+      "bytes": 2690,
+      "sha256": "72bfb71da1aa08b76bdfa279dc26a6da4663d6ee232601c7320f4cb5a0a4a37b"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/product-distribution.json",
+      "bytes": 989,
+      "sha256": "24538b646ee16593e6f20b518d6338990d55baffd33764629fa1b1bb0183f205"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/product-distribution.schema.json",
+      "bytes": 2061,
+      "sha256": "dffe6fbe8cb85c18f248c1d0443d0dce5165d613713c65cb18fe3c57562b5deb"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/product-maturity.json",
+      "bytes": 3404,
+      "sha256": "8a5bc8b221eb95840a61858e7b53737eb8a93d2317a074443cde3d40dcfc1e57"
+    },
+    {
+      "path": "10_STANDARDS_CONFORMANCE/product-maturity.schema.json",
+      "bytes": 2531,
+      "sha256": "4f93ddd7f93ffabc6cec0f107b5ad1437761820b66eaea00e7bed4df74ca4068"
+    },
+    {
+      "path": "FINAL_M1_DECISION.md",
+      "bytes": 3983,
+      "sha256": "cf6a27e92fbe179591d13673589d45dc46507728eca5a6d78f55caef63897405"
+    },
+    {
+      "path": "FINAL_ROADMAP_DECISION.md",
+      "bytes": 3951,
+      "sha256": "c45527e7cb3d29351a655286d2ee0a786217408bbb087238b9f26499b188c356"
+    },
+    {
+      "path": "START_HERE.md",
+      "bytes": 3000,
+      "sha256": "f615593e1518a7b638355982119b285838d0e8e96886a7f58408063d8ce6e98f"
+    },
+    {
+      "path": "USAGE_GUIDE.md",
+      "bytes": 4140,
+      "sha256": "4126280ed095a940024e2a075372bec7682b0862126c46adc2ffec134d44f453"
+    },
+    {
+      "path": "tools/generate_docs.py",
+      "bytes": 1573,
+      "sha256": "b87e18357b85cea0e17f3a490a71aff3b7f25421bac604e3fcb1bf12a549705b"
+    },
+    {
+      "path": "tools/seal_package.py",
+      "bytes": 1219,
+      "sha256": "bd14e3894dbb7b00d7cc82cf34ce38293ca851599a2f1b9160e30a072c180ef3"
+    },
+    {
+      "path": "tools/validate-package.bat",
+      "bytes": 74,
+      "sha256": "0ba50f078dbc72d1ea8c70cf16f590961d3b2589fa83e37fb772fc61ca412879"
+    },
+    {
+      "path": "tools/validate_package.py",
+      "bytes": 36171,
+      "sha256": "25ed7797b25bb2b83f51b0affcac432e55d0be69c89cd198c826aab0f3290c9f"
+    },
+    {
+      "path": "tools/validate_unified_conformance.py",
+      "bytes": 1766,
+      "sha256": "ff5f81e4d64a9af827c13f6c414c29724f2921b553afc1ced2a4e3b437fac026"
+    }
+  ]
+}

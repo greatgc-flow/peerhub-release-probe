@@ -1,0 +1,605 @@
+"""M1 public CLI cutover gate items 1, 3, 5: canonical command inventory (derived from the REAL parser), no inert options, help/exit/JSON contract."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from peerhub.cli.app import build_parser, main
+from tests.communication.spec import ROOT
+from tools import command_inventory as inv
+
+pytestmark = [pytest.mark.integration]
+CT = "2026-10-01T00:00:00Z"
+
+
+# ------------------------------------------------------------------ gate item 1: inventory derived from the parser, committed, compared
+def test_inventory_file_equals_the_real_parser():
+    committed = json.loads(inv.INVENTORY.read_text(encoding="utf-8"))
+    assert committed == json.loads(inv.render(inv.derive()))
+    assert [c["command"] for c in committed["commands"]] == [
+        "account bind", "account list", "account show", "ask", "batch run", "diag health", "diag integrity", "diag permissions", "diag quota", "diag readiness", "diag running", "explain", "guide", "monitor abandon", "monitor open", "monitor repair", "observation refresh", "offset advance", "offset get", "outcome", "peer get", "peer list", "peer register",
+        "profile check", "profile list", "profile show", "profile stats", "record append", "record read", "session list", "session show", "stream create", "stream list", "stream show", "update"]  # literal oracle: a new/removed leaf must be a conscious edit here and in the file
+
+
+def test_inventory_detects_divergence_positive_control(monkeypatch):
+    real = inv.derive()
+    real_build = build_parser
+
+    def extended():
+        p = real_build()
+        leaf = next(a for a in p._actions if a.__class__.__name__ == "_SubParsersAction").choices["peer"]._subparsers._group_actions[0].choices["get"]
+        leaf.add_argument("--ghost")
+        return p
+
+    monkeypatch.setattr("peerhub.cli.app.build_parser", extended)
+    assert inv.derive() != real and inv.main(["--check"]) == 1  # an extra parser option makes the committed-file check fail
+    monkeypatch.undo()
+    assert inv.derive() == real and inv.main(["--check"]) == 0
+
+
+def test_command_reference_matches_the_parser_inventory():
+    reference = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    names = re.findall(r"^\| `([^`]+)` \|", reference, re.MULTILINE)
+    assert len(names) == len(set(names)), "duplicate command reference rows"
+
+    inventory = inv.derive()
+    expected = {name for node in inventory["groups"] + inventory["commands"]
+                for name in (node["command"], *node.get("aliases", []))}
+    missing, stale = expected - set(names), set(names) - expected
+    assert not (missing or stale), f"docs/commands.md missing {sorted(missing)}, stale {sorted(stale)}"
+
+
+@pytest.mark.parametrize(("command", "option"), [
+    ("ask", "--final-only"), ("batch run", "--responses"),
+])
+def test_output_flag_is_documented_in_reference_and_help(command, option, capsys):
+    reference = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    assert re.search(rf"`[^`]*{re.escape(option)}(?: |`)", reference)
+    code, out, err = run(capsys, "unused.db", *command.split(), "--help")
+    assert code == 0 and option in out and not err
+
+
+# ------------------------------------------------------------------ helpers
+def run(capsys, db, *args):
+    try:
+        code = main(["--db", str(db), *args])
+    except SystemExit as e:  # argparse
+        code = e.code
+    cap = capsys.readouterr()
+    return code, cap.out, cap.err
+
+
+@pytest.fixture
+def env(tmp_path, capsys):
+    class E:
+        pass
+
+    e = E()
+    e.tmp, e.n = tmp_path, 0
+
+    def fresh(populate=True):
+        e.n += 1
+        db = tmp_path / f"db{e.n}" / "core.db"
+        db.parent.mkdir()
+        if populate:
+            for a in (("peer", "register", "--peer", "a"), ("peer", "register", "--peer", "b"), ("stream", "create", "--stream", "s", "--members", "a", "b")):
+                assert run(capsys, db, *a)[0] == 0
+            for i in range(3):
+                assert run(capsys, db, "record", "append", "--stream", "s", "--author-peer", "a", "--kind", "message", "--body", json.dumps(f"m{i}"),
+                           "--idempotency-key", f"k{i}", "--created-at", CT)[0] == 0
+        return db
+
+    def j(db, *a, code=0):
+        c, out, err = run(capsys, db, *a, "--json")
+        assert c == code, (a, c, err[-300:])
+        return json.loads(out) if out.strip() else None
+
+    e.fresh, e.j, e.run = fresh, j, lambda db, *a: run(capsys, db, *a)
+    return e
+
+
+# ------------------------------------------------------------------ gate item 3: every published option has a behavioural proof of effect
+APPEND = ("record", "append", "--stream", "s", "--author-peer", "a", "--kind", "message", "--body", '"m"', "--idempotency-key", "kk", "--created-at", CT)
+
+
+def _swap(args, flag, value):
+    a = list(args)
+    a[a.index(flag) + 1] = value
+    return a
+
+
+def _quota_world(e):
+    from tests.communication.e2e.test_cli_diag_quota import seed
+    from tests.communication.harness.observation import ObservationHarness
+
+    h = ObservationHarness(e.tmp / f"qw{e.n}")
+    e.n += 1
+    seed(h.db_path, pools=[("P", "QUOTA")], rows=[("peer:a", "quota", "P", "MEASURED", 5, {"remaining": 1}, "s"), ("peer:b", "rate_limit", None, "MEASURED", 5, {"used": 2}, "s")])
+    return h.db_path
+
+
+def x_db(e):
+    d1, d2 = e.fresh(), e.fresh(populate=False)
+    assert e.j(d1, "peer", "get", "--peer", "a")["peer_id"] == "a"
+    assert e.run(d2, "peer", "get", "--peer", "a")[0] == 5  # missing read-only store is unavailable and never bootstrapped
+
+
+def list_effect(e, entity, option):
+    db = e.fresh(populate=False)
+    if entity == "peer":
+        for peer in ("a", "b", "c"):
+            e.j(db, "peer", "register", "--peer", peer)
+        command = ["peer", "list"]
+        key = "peer_id"
+    else:
+        for stream in ("a", "b", "c"):
+            e.j(db, "stream", "create", "--stream", stream)
+        command = ["stream", "list"]
+        key = "stream_id"
+    if option == "--limit":
+        page = e.j(db, *command, "--limit", "1")
+        assert len(page["items"]) == 1 and page["next_cursor"]
+    elif option == "--cursor":
+        first = e.j(db, *command, "--limit", "1")
+        second = e.j(db, *command, "--limit", "1", "--cursor", first["next_cursor"])
+        assert second["items"][0][key] > first["items"][0][key]
+
+
+def reg_id(e):
+    db = e.fresh(populate=False)
+    assert e.j(db, "peer", "register", "--peer", "zed")["peer_id"] == "zed" and e.j(db, "peer", "get", "--peer", "zed")["peer_id"] == "zed"
+
+
+def reg_name(e):
+    assert e.j(e.fresh(False), "peer", "register", "--peer", "p", "--name", "Nom")["display_name"] == "Nom"
+
+
+def reg_adapter(e):
+    assert e.j(e.fresh(False), "peer", "register", "--peer", "p", "--adapter", "ad:1")["adapter_ref"] == "ad:1"
+
+
+def get_id(e):
+    db = e.fresh()
+    assert e.j(db, "peer", "get", "--peer", "b")["peer_id"] == "b" and e.run(db, "peer", "get", "--peer", "nobody")[0] == 1
+
+
+def sc_id(e):
+    assert e.j(e.fresh(), "stream", "create", "--stream", "s2")["stream_id"] == "s2"
+
+
+def sc_title(e):
+    assert e.j(e.fresh(), "stream", "create", "--stream", "s2", "--title", "Ttl")["title"] == "Ttl"
+
+
+def sc_members(e):
+    assert e.j(e.fresh(), "stream", "create", "--stream", "s2", "--members", "b", "a")["members"] == ["b", "a"]
+
+
+def ss_id(e):
+    db = e.fresh()
+    assert e.j(db, "stream", "show", "--stream", "s")["stream_id"] == "s" and e.run(db, "stream", "show", "--stream", "nope")[0] == 1
+
+
+def ra_stream(e):
+    db = e.fresh()
+    e.j(db, "stream", "create", "--stream", "s2", "--members", "a")
+    assert e.j(db, *_swap(APPEND, "--stream", "s2"))["stream_id"] == "s2" and e.j(db, *APPEND)["stream_id"] == "s"
+
+
+def ra_author(e):
+    assert e.j(e.fresh(), *_swap(APPEND, "--author-peer", "b"))["author_peer_id"] == "b"
+
+
+def ra_kind(e):
+    assert e.j(e.fresh(), *_swap(APPEND, "--kind", "note"))["kind"] == "note"
+
+
+def ra_body(e):
+    assert e.j(e.fresh(), *_swap(APPEND, "--body", '{"q": 1}'))["body"] == {"q": 1}
+
+
+def ra_idemp(e):
+    db = e.fresh()
+    first = e.j(db, *APPEND)
+    assert e.j(db, *APPEND)["record_id"] == first["record_id"]  # same key: idempotent retry
+    other = e.j(db, *_swap(APPEND, "--idempotency-key", "other"))
+    assert other["record_id"] != first["record_id"] and other["position"] == first["position"] + 1  # other key: new record
+
+
+def ra_created(e):
+    assert e.j(e.fresh(), *_swap(APPEND, "--created-at", "2026-01-02T03:04:05Z"))["created_at"] == "2026-01-02T03:04:05Z"
+
+
+def ra_targets(e):
+    assert e.j(e.fresh(), *APPEND, "--targets", "b")["targets"] == ["b"]
+
+
+def rr_stream(e):
+    db = e.fresh()
+    e.j(db, "stream", "create", "--stream", "s2", "--members", "a")
+    assert len(e.j(db, "record", "read", "--stream", "s")) == 3 and e.j(db, "record", "read", "--stream", "s2") == []
+
+
+def rr_after(e):
+    assert [r["position"] for r in e.j(e.fresh(), "record", "read", "--stream", "s", "--after", "2")] == [3]
+
+
+def rr_limit(e):
+    assert [r["position"] for r in e.j(e.fresh(), "record", "read", "--stream", "s", "--limit", "2")] == [1, 2]
+
+
+def og_peer(e):
+    db = e.fresh()
+    e.j(db, "offset", "advance", "--peer", "b", "--stream", "s", "--position", "2", "--revision", "1")
+    assert e.j(db, "offset", "get", "--peer", "b", "--stream", "s")["read_through_position"] == 2 and e.j(db, "offset", "get", "--peer", "a", "--stream", "s")["read_through_position"] == 0
+
+
+def og_stream(e):
+    db = e.fresh()
+    e.j(db, "stream", "create", "--stream", "s2", "--members", "a")
+    e.j(db, "offset", "advance", "--peer", "a", "--stream", "s", "--position", "1", "--revision", "1")
+    assert e.j(db, "offset", "get", "--peer", "a", "--stream", "s")["read_through_position"] == 1 and e.j(db, "offset", "get", "--peer", "a", "--stream", "s2")["read_through_position"] == 0
+
+
+def oa_peer(e):
+    db = e.fresh()
+    e.j(db, "offset", "advance", "--peer", "a", "--stream", "s", "--position", "1", "--revision", "1")
+    assert e.j(db, "offset", "get", "--peer", "b", "--stream", "s")["read_through_position"] == 0
+
+
+def oa_stream(e):
+    db = e.fresh()
+    e.j(db, "stream", "create", "--stream", "s2", "--members", "a")
+    e.j(db, "offset", "advance", "--peer", "a", "--stream", "s2", "--position", "0", "--revision", "1")
+    assert e.j(db, "offset", "get", "--peer", "a", "--stream", "s")["revision"] == 1
+
+
+def oa_position(e):
+    assert e.j(e.fresh(), "offset", "advance", "--peer", "a", "--stream", "s", "--position", "3", "--revision", "1")["read_through_position"] == 3
+
+
+def oa_revision(e):
+    db = e.fresh()
+    assert e.run(db, "offset", "advance", "--peer", "a", "--stream", "s", "--position", "1", "--revision", "9")[0] == 3  # CAS lost
+    assert e.j(db, "offset", "advance", "--peer", "a", "--stream", "s", "--position", "1", "--revision", "1")["revision"] == 2
+
+
+def dh_stream(e):
+    db = e.fresh()
+    assert e.j(db, "diag", "health", "--stream", "s")["record_count"] == 3
+    missing = e.j(db, "diag", "health", "--stream", "zz", code=1)
+    assert missing["status"] == "NOT_FOUND" and missing["schema_version"] == "2.0"
+
+
+def dh_obsdb(e):
+    db, q = e.fresh(), _quota_world(e)
+    own = e.j(db, "diag", "health", "--stream", "s")["observations"]
+    other = e.j(db, "diag", "health", "--stream", "s", "--observation-db", str(q))["observations"]
+    assert own["source_db"] == str(db) and own["status"] == "UNAVAILABLE"
+    assert other["source_db"] == str(q) and other["latest_total"] == 2 and other["status"] == "OK"
+
+
+def dq_obsdb(e):
+    db, q = e.fresh(), _quota_world(e)
+    assert e.j(db, "diag", "quota", "--json", code=5)["status"] == "UNAVAILABLE"
+    assert e.j(db, "diag", "quota", "--json", "--observation-db", str(q))["status"] == "OK"
+
+
+def dq_peer(e):
+    q = _quota_world(e)
+    items = [i["subject_ref"] for g in e.j(q, "diag", "quota", "--json", "--peer", "peer:b")["pools"] for i in g["items"]]
+    assert items == ["peer:b"]
+
+
+def dq_pool(e):
+    q = _quota_world(e)
+    items = [i["subject_ref"] for g in e.j(q, "diag", "quota", "--json", "--pool", "P")["pools"] for i in g["items"]]
+    assert items == ["peer:a"]
+
+
+def dq_json(e):
+    q = _quota_world(e)
+    assert e.j(q, "diag", "quota", "--json")["schema_version"] == "1.0"
+    assert not e.run(q, "diag", "quota")[1].lstrip().startswith("{")  # human text, not JSON, without the flag
+
+
+def version_effect(e, flag):
+    from peerhub._version import __version__
+    code, out, err = e.run(e.tmp / "unused.db", flag)
+    assert code == 0 and out.strip() == f"peerhub {__version__}" and not err
+    assert not (e.tmp / "unused.db").exists()
+
+
+def update_effect(e, flag):
+    from peerhub.cli import update
+    from tests.communication.e2e.test_cli_update import fake_check
+
+    with pytest.MonkeyPatch.context() as patch:
+        if flag == "--plan":
+            patch.setattr(update, "_blocking_processes", lambda: [])
+            assert e.j(e.fresh(), "update", flag)["status"] == "READY"
+        else:
+            fake_check(patch, offline=True)
+            db = e.tmp / "unused.db"
+            code, out, err = e.run(db, "update", "--check")
+            assert code == 0 and out.startswith("Packaged defaults ") and not err
+            if flag == "--json":
+                assert e.j(db, "update", "--check")["codex_models"]["source"] == "bundled"
+            assert not db.exists()
+
+
+EFFECT = {
+    "* --version": lambda e: version_effect(e, "--version"),
+    "* -v": lambda e: version_effect(e, "-v"),
+    "* -V": lambda e: version_effect(e, "-V"),
+    "* --db": x_db,
+    "peer list --limit": lambda e: list_effect(e, "peer", "--limit"),
+    "peer list --cursor": lambda e: list_effect(e, "peer", "--cursor"),
+    "peer register --peer": reg_id, "peer register --name": reg_name, "peer register --adapter": reg_adapter, "peer get --peer": get_id,
+    "stream create --stream": sc_id, "stream create --title": sc_title, "stream create --members": sc_members, "stream show --stream": ss_id,
+    "stream list --limit": lambda e: list_effect(e, "stream", "--limit"),
+    "stream list --cursor": lambda e: list_effect(e, "stream", "--cursor"),
+    "record append --stream": ra_stream, "record append --author-peer": ra_author, "record append --kind": ra_kind, "record append --body": ra_body,
+    "record append --idempotency-key": ra_idemp, "record append --created-at": ra_created, "record append --targets": ra_targets,
+    "record read --stream": rr_stream, "record read --after": rr_after, "record read --limit": rr_limit,
+    "offset get --peer": og_peer, "offset get --stream": og_stream, "offset advance --peer": oa_peer, "offset advance --stream": oa_stream,
+    "offset advance --position": oa_position, "offset advance --revision": oa_revision,
+    "diag health --stream": dh_stream, "diag health --observation-db": dh_obsdb,
+    "diag quota --observation-db": dq_obsdb, "diag quota --peer": dq_peer, "diag quota --pool": dq_pool, "diag quota --json": dq_json,
+    "update --check": lambda e: update_effect(e, "--check"),
+    "update --plan": lambda e: update_effect(e, "--plan"),
+    "update --json": lambda e: update_effect(e, "--json"),
+}
+
+from tests.communication.e2e.cli_extension_effects import EFFECT as EXTENSION_EFFECT
+EFFECT.update(EXTENSION_EFFECT)
+
+
+
+def universal_json_effect(e, command):
+    """Exercise JSON at its declared parser level, without a leaf flag masking it."""
+    from types import SimpleNamespace
+    from tests.communication.e2e.cli_extension_effects import (
+        account_effect, batch_effect, refresh_effect, session_inspection_effect,
+    )
+    prefix = [] if command == "*" else command.split()
+    def run(db, *argv):
+        if list(argv[:len(prefix)]) != prefix or "--json" not in argv:
+            return e.run(db, *argv)
+        args = [arg for arg in argv if arg != "--json"]
+        args.insert(len(prefix), "--json")
+        return e.run(db, *args)
+    def machine(db, *argv, code=0):
+        actual, out, err = run(db, *argv, "--json")
+        assert actual == code, err
+        return json.loads(out)
+    proxy = SimpleNamespace(**e.__dict__)
+    proxy.run, proxy.j = run, machine
+    root = prefix[0] if prefix else "peer"
+    if root == "account":
+        account_effect(proxy, "list", "--json")
+    elif root == "batch":
+        batch_effect(proxy, "--dry-run")
+    elif root == "observation":
+        refresh_effect(proxy, "--json")
+    elif root == "session":
+        session_inspection_effect(proxy, "show" if command.endswith("show") else "list", "--json")
+    elif root == "profile":
+        action = prefix[1] if len(prefix) == 2 else "list"
+        argv = ["profile", action, *{"show": ["cx.standard"], "check": ["--offline"]}.get(action, [])]
+        result = machine(e.tmp / "unused.db", *argv)
+        assert result["schema_version"] == "1.0"
+    elif root == "outcome":
+        db, ask_id = _outcome_ask(e)
+        assert machine(db, "outcome", ask_id, "accepted") == {"ask_id": ask_id, "outcome": "accepted"}
+    else:
+        db = e.fresh()
+        commands = {
+            "*": ["peer", "get", "--peer", "a"],
+            "peer": ["peer", "get", "--peer", "a"],
+            "peer register": ["peer", "register", "--peer", "json-worker"],
+            "peer get": ["peer", "get", "--peer", "a"],
+            "peer list": ["peer", "list"],
+            "stream": ["stream", "show", "--stream", "s"],
+            "stream create": ["stream", "create", "--stream", "json-stream"],
+            "stream show": ["stream", "show", "--stream", "s"],
+            "stream list": ["stream", "list"],
+            "record": ["record", "read", "--stream", "s"],
+            "record append": APPEND,
+            "record read": ["record", "read", "--stream", "s"],
+            "offset": ["offset", "get", "--peer", "a", "--stream", "s"],
+            "offset get": ["offset", "get", "--peer", "a", "--stream", "s"],
+            "offset advance": ["offset", "advance", "--peer", "a", "--stream", "s", "--position", "1", "--revision", "1"],
+            "diag health": ["diag", "health"],
+            "diag integrity": ["diag", "integrity"],
+            "guide": ["guide"],
+        }
+        result = machine(db, *commands[command], code=4 if command == "diag health" else 0)
+        assert result
+
+
+for _command in (
+    "*", "account", "batch", "diag health", "diag integrity", "guide",
+    "observation", "observation refresh", "offset", "offset advance", "offset get", "outcome", "peer",
+    "peer get", "peer list", "peer register", "profile", "profile check", "profile list", "profile show", "profile stats",
+    "record", "record append", "record read", "session", "session list", "session show",
+    "stream", "stream create", "stream list", "stream show",
+):
+    EFFECT[f"{_command} --json"] = lambda e, command=_command: universal_json_effect(e, command)
+
+
+def _outcome_ask(e):
+    from peerhub.extensions.ask import ask
+    from tests.communication.fakes import FakeRuntimeTarget
+
+    db = e.fresh(populate=False)
+    runtime = FakeRuntimeTarget().script_deliver(("started", "exec"), ("terminal", {"response": "ok"}))
+    return db, ask(db, "cx", "question", runtime=runtime)["requested_record_id"]
+
+
+def _outcome_effect(e, field):
+    db, ask_id = _outcome_ask(e)
+    if field == "ask_id":
+        code, _, err = e.run(db, "outcome", "missing", "accepted")
+        assert code == 1 and "[ask_not_found]" in err
+        assert e.j(db, "outcome", ask_id, "accepted")["ask_id"] == ask_id
+    else:
+        for outcome in ("accepted", "rejected", "retried"):
+            assert e.j(db, "outcome", ask_id, outcome)["outcome"] == outcome
+
+
+EFFECT.update({f"outcome {field}": lambda e, field=field: _outcome_effect(e, field) for field in ("ask_id", "outcome")})
+
+
+def _abandon_effect(e):
+    from peerhub.extensions.ask import ask
+    from tests.communication.fakes import FakeRuntimeTarget
+
+    db = e.fresh(populate=False)
+    lost = ask(db, "worker", "question", stream_id="stream", runtime=FakeRuntimeTarget().script_deliver(("started", "exec"), ("timeout", 1, True)))
+    args = ("monitor", "abandon", "--stream", "stream", "--ask", lost["record_id"])
+    assert e.j(db, *args)["status"] == "preview"
+    closed = e.j(db, *args, "--apply", "--cause", "lost caller", "--queue", "keep")
+    assert (closed["status"], closed["cause"], closed["queue"], closed["record_id"], closed["stream_id"]) == (
+        "abandoned", "lost caller", "keep", lost["record_id"], "stream")
+
+
+for _option in ("--stream", "--ask", "--apply", "--cause", "--queue", "--json"):
+    EFFECT[f"monitor abandon {_option}"] = _abandon_effect
+
+def test_every_published_option_has_an_effect_proof():
+    assert inv.option_keys(inv.derive()) == sorted(EFFECT)  # a new option/positional/alias at any level without a behavioural proof (or a stale proof) fails here
+
+
+def test_option_key_walker_closes_the_registry_loopholes():
+    import argparse
+
+    p = argparse.ArgumentParser(prog="t")
+    p.add_argument("--db")
+    sp = p.add_subparsers(dest="c", required=True)
+    g = sp.add_parser("grp")
+    g.add_argument("--group-level")  # option on an intermediate parser
+    leaf = g.add_subparsers(dest="a", required=True).add_parser("leaf")
+    leaf.add_argument("--opt", "-o", "--opt-alias")  # secondary aliases
+    leaf.add_argument("thing")  # positional
+    keys = inv.option_keys(inv.derive(p))
+    assert keys == sorted(["* --db", "grp --group-level", "grp leaf --opt", "grp leaf -o", "grp leaf --opt-alias", "grp leaf thing"])
+    assert not (set(keys) - {"* --db"}) & set(EFFECT)  # every one would be reported as lacking a proof
+
+
+@pytest.mark.parametrize("key", sorted(EFFECT))
+def test_option_has_observable_effect(key, env):
+    EFFECT[key](env)
+
+
+# ------------------------------------------------------------------ gate item 5: help / exit / JSON contract
+LEAVES = [c for c in inv.derive()["commands"]]
+
+
+@pytest.mark.parametrize("leaf", LEAVES, ids=[c["command"] for c in LEAVES])
+def test_leaf_help_exit_zero_lists_every_option_and_unknown_option_exits_2(leaf, capsys):
+    argv = leaf["command"].split()
+    code, out, err = run(capsys, "unused.db", *argv, "--help")
+    assert code == 0 and out.startswith(("usage: peerhub", "usage: peerhub-m1")) and "Traceback" not in err
+    for o in leaf["options"]:
+        assert o["flags"][0] in out, (leaf["command"], o)
+    if argv[0] == "diag":
+        assert "example" in out.lower()  # public diag leaves carry copyable examples
+    values = {"group": "usage", "new_position": "1", "expected_revision": "1", "max_parallel": "1", "outcome": "accepted", "tier": "standard"}
+    req = [x for o in leaf["options"] if o["required"] for value in [values.get(o["dest"], "x")]
+           for x in ((value,) if o["positional"] else (o["flags"][0], value))]
+    if argv == ["update"]:
+        req = ["--check"]  # The mode group is required, so supply a mode to exercise unknown-option handling.
+    code, out, err = run(capsys, "unused.db", *argv, *req, "--definitely-unknown")
+    assert code == 2 and "Traceback" not in err and "unrecognized arguments: --definitely-unknown" in err
+
+
+@pytest.mark.parametrize("argv,cause,next_command", [
+    (["update"], "Choose a mode", "peerhub update --check"),
+    (["batch", "list"], "invalid choice", "peerhub batch run --help"),
+    (["profile", "missing"], "invalid choice", "peerhub profile --help"),
+    (["missing"], "invalid choice", "peerhub --help"),
+])
+def test_argument_errors_suggest_a_concrete_command(capsys, argv, cause, next_command):
+    code, out, err = run(capsys, "unused.db", *argv)
+    assert code == 2 and not out
+    assert err.startswith("[invalid_arguments] ") and cause in err
+    assert err.rstrip().endswith(f"next: {next_command}")
+
+
+def test_root_help_and_bad_invocations(capsys):
+    code, out, err = run(capsys, "x.db", "--help")
+    assert code == 0 and all(w in out for w in ("peer", "stream", "record", "offset", "diag"))
+    code, out, err = run(capsys, "x.db")
+    assert code == 2 and "required" in err and "Traceback" not in err
+    code, out, err = run(capsys, "x.db", "diag", "nonsense")
+    assert code == 2 and "invalid choice" in err
+    r = subprocess.run([sys.executable, "-m", "peerhub.cli.app", "peer", "--nope"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 2 and "Traceback" not in r.stderr  # real process, not only in-process
+
+
+def test_monitor_help_documents_output_capabilities_and_cadence(capsys):
+    code, out, err = run(capsys, "unused.db", "monitor", "--help")
+    help_text = " ".join(out.split())
+    assert code == 0 and not err
+    assert all(text in help_text for text in ("TTY", "VT", "non-TTY", "every N s", "1 Hz", "without escapes"))
+
+
+def test_explicit_default_path_is_classified_as_explicit():
+    from peerhub.cli.store_select import DEFAULT_DB_PATH, select_store
+    assert select_store(DEFAULT_DB_PATH, discover=False, env={}).source == "explicit"
+
+
+def test_json_outputs_parse_with_stable_keys(env):
+    db = env.fresh()
+    assert set(env.j(db, "peer", "get", "--peer", "a")) == {"schema_version", "peer_id", "display_name", "adapter_ref", "metadata", "created_at"}
+    assert set(env.j(db, "stream", "show", "--stream", "s")) == {"schema_version", "stream_id", "title", "state", "members", "revision", "metadata", "created_at"}
+    rec = env.j(db, "record", "read", "--stream", "s")[0]
+    assert set(rec) == {"schema_version", "record_id", "stream_id", "position", "author_peer_id", "kind", "body", "targets", "reply_to", "refs", "metadata",
+                        "idempotency_key", "payload_digest", "created_at", "appended_at"}
+    assert set(env.j(db, "offset", "get", "--peer", "a", "--stream", "s")) == {"schema_version", "peer_id", "stream_id", "read_through_position", "revision"}
+    assert set(env.j(db, "diag", "health", "--stream", "s")) == {"schema_version", "status", "stream_id", "title", "state", "revision", "head_position", "record_count", "members",
+                                                              "offsets", "observations", "health"}
+    assert set(env.j(db, "diag", "health", "--stream", "s")["health"]) == {"verdict", "reasons", "action", "facts"}  # #522
+    assert set(env.j(db, "diag", "health", "--stream", "s")["observations"]) == {"source_db", "status", "latest_total", "by_state", "error"}
+    assert set(env.j(db, "diag", "quota", "--json", code=5)) == {"schema_version", "status", "source_db", "read_at", "filters", "overall", "pools", "reset_credits", "error"}
+
+
+def test_documented_exit_codes_are_the_ones_returned(env):
+    db = env.fresh()
+    assert env.run(db, "peer", "get", "--peer", "nobody")[0] == 1
+    assert env.run(db, *APPEND)[0] == 0
+    assert env.run(db, *_swap(APPEND, "--body", '"different"'))[0] == 2  # idempotency conflict
+    assert env.run(db, "offset", "advance", "--peer", "a", "--stream", "s", "--position", "1", "--revision", "9")[0] == 3
+    assert Path(db).exists()
+
+
+def test_store_selection_failure_uses_normal_cli_error(monkeypatch, capsys):
+    def fail(*a, **k):
+        raise ValueError("invalid store selection")
+    monkeypatch.setattr("peerhub.cli.app.select_store", fail)
+    assert main(["peer", "get", "--peer", "a"]) == 2
+    assert "[invalid_arguments] ERROR: invalid store selection; next:" in capsys.readouterr().err
+
+
+def test_core_read_missing_store_emits_json_when_requested(tmp_path, capsys, monkeypatch):
+    missing_db = str(tmp_path / "does_not_exist.db")
+    code = main(["--db", missing_db, "peer", "list", "--json"])
+    assert code == 5
+    out, err = capsys.readouterr()
+    assert "database not found" in err
+    payload = json.loads(out)
+    assert payload["status"] == "UNAVAILABLE"
+    assert "database not found" in payload["error"]
+
+    # Default to human text on non-TTY output.
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    code_auto = main(["--db", missing_db, "peer", "list"])
+    assert code_auto == 5
+    out_auto, err_auto = capsys.readouterr()
+    assert out_auto == ""
+    assert "[store_missing]" in err_auto and "next:" in err_auto
+

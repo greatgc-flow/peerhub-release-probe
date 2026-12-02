@@ -1,0 +1,700 @@
+"""Antigravity CLI arguments and output parsing."""
+from __future__ import annotations
+
+import json
+import math
+import re
+import sys
+from collections.abc import Mapping
+from typing import Any, NamedTuple, cast
+
+from peerhub.extensions.adapters import common
+from peerhub.extensions.adapters.process import ProcessResult, decode_stderr
+from peerhub.extensions.adapters.sanitize import Sanitizer
+from peerhub.extensions.runtime_contract import RuntimeTargetError
+
+# #512: agy has no OS read-only sandbox. A read-only ask runs in agy's plan mode, which asks for approval before
+# edits and modifying commands (measured 2026-11-29: reads files and answers; writes and commands wait for approval).
+READ_ONLY_MODE = "plan"
+WRITABLE_MODE = "accept-edits"
+_SLUG_EFFORTS = frozenset({"low", "medium", "high", "xhigh", "max"})
+
+
+# Provider-reported stops of a turn that are neither a refusal nor garbage: a transport break or a content stop
+# (recorded 2026-12: http2 GOAWAY, "The stream was interrupted", the output token limit, the safety filter).
+_STOP_CAUSES = (
+    (re.compile(r"GOAWAY|server_shutting_down", re.IGNORECASE), "the provider closed the connection with an http2 GOAWAY"),
+    (re.compile(r"stream\s+was\s+interrupted|stream\s+reading\s+error", re.IGNORECASE), "the provider stream was interrupted"),
+    (re.compile(r"exceeded\s+the\s+output\s+token\s+limit", re.IGNORECASE), "the model's output token limit cut the reply off"),
+    (re.compile(r"blocked\s+by\s+content\s+safety\s+filters?", re.IGNORECASE), "the provider's content safety filter blocked the reply"),
+)
+
+
+def stop_cause(text: str) -> str | None:
+    return next((cause for pattern, cause in _STOP_CAUSES if pattern.search(text)), None)
+
+
+def _cause_part(text: str) -> str:
+    cause = stop_cause(text)
+    return f" ({cause})" if cause else ""
+
+
+class AgSpec(common.ProviderSpec):
+    can_resume = True
+    workspace_access, read_only_isolation = "write", "provider_policy"  # agy plan mode (#512) is a policy, not a sandbox
+    win_names, session_source = ("agy.exe", "agy.cmd"), "ag.conversation_id"
+    kind, binary, resume_flag, stdin_prompt = "ag", "agy", "--conversation", False
+    catalog_args = ("models",)
+    optional_profile_pools = frozenset({"3P-5H", "3P-7D"})
+    launch_env = {"AGY_CLI_DISABLE_AUTO_UPDATE": "1"}  # R-cli-no-self-update (string in the agy binary beside its update check)
+    turn_args = ("--disable-slash-commands",)
+    option_turn_args = {"sandbox_read_only": ("--sandbox",), "sandbox_writable": ("--sandbox",)}
+    max_prompt_bytes = 30_000 if sys.platform == "win32" else 120_000  # prompt travels in argv: CreateProcess ~32k chars / MAX_ARG_STRLEN
+
+    def parse_model_catalog(self, stdout: str, stderr: str) -> dict[str, frozenset[str] | None]:
+        for text in (stdout, stderr):
+            models: dict[str, frozenset[str] | None] = {}
+            for line in text.splitlines():
+                raw, tab, label = line.partition("\t")
+                if tab and label.strip() and (slug := common.catalog_slug(raw)):
+                    models[slug] = self.supported_profile_efforts(slug)
+            if models:
+                return models
+        return {}
+
+    def profile_model_family(self, model: str) -> str:
+        base, _, suffix = model.rpartition("-")
+        return base if suffix in _SLUG_EFFORTS else model
+
+    def profile_effort(self, model: str, effort: str | None) -> str | None:
+        suffix = model.rpartition("-")[2]
+        return effort if effort is not None else suffix if suffix in _SLUG_EFFORTS else None
+
+    def supported_profile_efforts(self, model: str) -> frozenset[str] | None:
+        suffix = self.profile_effort(model, None)
+        return frozenset({suffix}) if suffix else None
+
+    def applicable_options(self, options: frozenset[str], *, writable: bool, task_class: str | None,
+                           file_only: bool = False) -> frozenset[str]:
+        return options - {"sandbox_read_only" if writable else "sandbox_writable"}
+
+    def normalize_denied_actions(self, items: list[object]) -> list[str]:
+        return sanitize_denied_action_names(items)
+
+    def argv(self, model: str | None, effort: str | None, prompt: str, writable: bool = False,
+             vendor_session_id: str | None = None, *, options: frozenset[str] = frozenset(),
+             add_dirs: tuple[str, ...] = ()) -> list[str]:
+        prompt = "\n" + prompt if prompt.startswith("-") else prompt
+        return ["-p", prompt, "--output-format", "json",
+                *self._turn_options(model, effort, writable, vendor_session_id, options, add_dirs)]
+
+    @classmethod
+    def stream_argv(cls, model: str | None, effort: str | None, writable: bool = False,
+                    vendor_session_id: str | None = None, *, options: frozenset[str] = frozenset(),
+                    add_dirs: tuple[str, ...] = ()) -> list[str]:
+        """The prompt travels on stdin as one stream-json user line; `-p` consumes the next argument, hence `-p=`."""
+        return ["--input-format", "stream-json", "--output-format", "stream-json",
+                *cls._turn_options(model, effort, writable, vendor_session_id, options, add_dirs), "-p="]
+
+    @classmethod
+    def _turn_options(cls, model: str | None, effort: str | None, writable: bool,
+                      vendor_session_id: str | None, options: frozenset[str], add_dirs: tuple[str, ...]) -> list[str]:
+        a = cls.model_turn_args(options)
+        if model:
+            a += ["--model", model]
+        if effort:
+            a += ["--effort", effort]
+        a += ["--mode", WRITABLE_MODE if writable else READ_ONLY_MODE]
+        if vendor_session_id is not None:
+            a += ["--conversation", vendor_session_id]
+        for directory in add_dirs:
+            a += ["--add-dir", directory]
+        return a
+
+    def refusal_before_work(self, res: ProcessResult, model: str | None) -> dict[str, Any] | None:
+        return invalid_model_before_work(res, model)
+
+    def stop_cause(self, text: str) -> str | None:
+        return stop_cause(text)
+
+    def parse(self, stdout: str) -> str:
+        try:
+            v: object = json.loads(stdout.strip())  # strict: the WHOLE stdout is exactly one flat JSON object (no scanning for fragments)
+        except ValueError:
+            raise ValueError("ag output is not a single JSON object") from None
+        if not isinstance(v, dict):
+            raise ValueError("no flat JSON response in ag output")
+        v = cast("dict[str, Any]", v)
+        if not isinstance(v.get("response"), str):
+            raise ValueError("no flat JSON response in ag output")
+        if v.get("is_error") not in (None, False) or v.get("error") not in (None, False, "", {}):
+            raise ValueError("ag reported an error")
+        return cast(str, v["response"])
+
+    def parse_session_id(self, stdout: str) -> str | None:
+        try:
+            result: object = json.loads(stdout.strip())
+        except ValueError:
+            return None
+        if not isinstance(result, dict):
+            return None
+        return common.session_id(cast("dict[str, Any]", result).get("conversation_id"))
+
+    def parse_usage(self, stdout: str) -> dict[str, int] | None:
+        try:
+            result: object = json.loads(stdout.strip())
+        except ValueError:
+            return None
+        if not isinstance(result, dict):
+            return None
+        # AG usage may be cumulative per conversation on resume; the benchmark will determine this.
+        return common.usage_fields(cast("dict[str, Any]", result).get("usage"),
+                                   {"input_tokens": "input_tokens", "cached_input_tokens": "cache_read_tokens",
+                                    "output_tokens": "output_tokens"})
+
+
+def denied_action_names(stdout: str) -> list[str]:
+    """Names of tool actions agy auto-denied in headless mode (`denied_actions`), order-preserving and de-duplicated (#195).
+
+    Read only from the top level of an object without `event`: the argv transport's one flat object, or the flat
+    stdout the stream transport builds from its validated terminal's `result.denied_actions` (agy 1.5.9, #371).
+    No other key is searched, so events and mentions in text never count.
+    """
+    try:
+        obj = _mapping(json.loads(stdout))
+    except ValueError:
+        return []
+    denied = obj.get("denied_actions") if obj is not None and "event" not in obj else None
+    names: list[object] = []
+    if isinstance(denied, list):
+        for item in cast(list[object], denied):
+            action = _mapping(item)
+            if action is not None and "action" in action:
+                names.append(action["action"])
+    return sanitize_denied_action_names(names)
+
+
+def sanitize_denied_action_names(items: list[object]) -> list[str]:
+    """Keep bounded identifiers and collapse malformed names before storage or replay."""
+    names: dict[str, None] = {}
+    for name in items:
+        if (isinstance(name, str) and 0 < len(name) <= MAX_UNKNOWN_NAME_CHARS
+                and not name[0].isdigit() and _UNSAFE_NAME_CHAR.search(name) is None):
+            names[name] = None
+        else:
+            names["<other>"] = None
+    return list(names)
+
+
+def read_only_refusal(res: ProcessResult, saw_stdout: bool, writable: bool) -> dict[str, Any] | None:
+    """Agy has no OS read-only sandbox (#140); plan mode is a provider policy, not proof (#512).
+
+    Empty stdout and writable=False cannot prove zero tool effects once an agy
+    process has started; only pre-spawn failures are NOT_STARTED / NOT_EXECUTED.
+    """
+    del res, saw_stdout, writable
+    return None
+
+
+MAX_STREAM_BYTES = 1_048_576
+MAX_EVENT_BYTES = 262_144
+MAX_STEPS = 512
+USAGE_FIELDS = ("input_tokens", "output_tokens", "thinking_tokens", "cache_read_tokens", "total_tokens")
+STEP_TYPES = frozenset(("user_input", "agent_response", "tool", "checkpoint", "system_message"))
+STATES = frozenset(("ACTIVE", "DONE", "ERROR"))  # ERROR: a failed (e.g. auto-denied) tool step, agy 1.5.9 (#371)
+RESULT_STATUSES = frozenset(("SUCCESS", "ERROR", "CANCELED", "INTERRUPTED", "INVALID"))
+MAX_UNKNOWN_NAMES = 5
+MAX_UNKNOWN_NAME_CHARS = 40
+_UNSAFE_NAME_CHAR = re.compile(r"[^a-z0-9_]")
+
+
+class _DuplicateJsonKey(ValueError):
+    pass
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJsonKey(key)
+        result[key] = value
+    return result
+
+
+def _unknown(reason: str) -> dict[str, Any]:
+    return {"complete": False, "reason": reason, "result": None, "steps": []}
+
+
+def _mapping(value: object) -> dict[str, Any] | None:
+    return cast(dict[str, Any], value) if isinstance(value, dict) else None
+
+
+def _conversation_id(event: dict[str, Any]) -> str | None:
+    """Read IDs only for in-memory event correlation; callers never receive them."""
+    if event.get("event") == "init":
+        value = event.get("conversation_id")
+    elif event.get("event") == "step_update":
+        update = _mapping(event.get("step_update"))
+        value = update.get("conversation_id") if update is not None else None
+    elif event.get("event") == "result":
+        result = _mapping(event.get("result"))
+        value = result.get("conversation_id") if result is not None else None
+    else:
+        value = None
+    if not isinstance(value, str) or not value or len(value) > 512 or any(ord(ch) < 32 for ch in value):
+        return None
+    return value
+
+
+def _number(value: object) -> int | float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def _usage(value: object) -> dict[str, int] | None | bool:
+    """Return safe counters, None for absent/empty usage, False for malformed known fields."""
+    if value is None:
+        return None
+    mapping = _mapping(value)
+    if mapping is None:
+        return False
+    counters: dict[str, int] = {}
+    for key in USAGE_FIELDS:
+        if key not in mapping:
+            continue
+        count = mapping[key]
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            return False
+        counters[key] = count
+    return counters or None
+
+
+def _split_events(text: str) -> tuple[str | None, list[dict[str, Any]]]:
+    """Every non-blank line must be one JSON object within the size limits: (failure reason or None, events)."""
+    try:
+        total_bytes = len(text.encode("utf-8"))
+    except UnicodeEncodeError:
+        return "invalid_encoding", []
+    if total_bytes > MAX_STREAM_BYTES:
+        return "stream_too_large", []
+    events: list[dict[str, Any]] = []
+    for line in text.split("\n"):
+        if not line.strip():
+            continue
+        if len(line.encode("utf-8")) > MAX_EVENT_BYTES:
+            return "event_too_large", []
+        try:
+            value: object = json.loads(line, object_pairs_hook=_unique_object)
+        except _DuplicateJsonKey:
+            return "duplicate_json_key", []
+        except (ValueError, RecursionError):
+            return "malformed_json", []
+        if not isinstance(value, dict):
+            return "invalid_event", []
+        events.append(cast(dict[str, Any], value))
+    return None, events
+
+
+def _result_facts(value: object) -> dict[str, Any] | str:
+    """Bounded facts of one `result` payload, or the reason one of its fields is invalid."""
+    result = _mapping(value)
+    if result is None or not isinstance(result.get("status"), str) or result["status"] not in RESULT_STATUSES:
+        return "invalid_result"
+    duration = result.get("duration_seconds")
+    safe_duration = _number(duration) if duration is not None else None
+    if duration is not None and safe_duration is None:
+        return "invalid_duration"
+    turns = result.get("num_turns")
+    if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int) or turns < 0):
+        return "invalid_turn_count"
+    safe_usage = _usage(result.get("usage"))
+    if safe_usage is False:
+        return "invalid_usage"
+    facts: dict[str, Any] = {"status": result["status"]}
+    if safe_duration is not None:
+        facts["duration_seconds"] = safe_duration
+    if turns is not None:
+        facts["num_turns"] = turns
+    if safe_usage is not None:
+        facts["usage"] = safe_usage
+    return facts
+
+
+def parse_ag_stream_json(text: str) -> dict[str, Any]:
+    """Return only bounded numeric facts; malformed, ambiguous or incomplete streams fail closed.
+
+    Raw event text, response fragments, tools, paths and vendor conversation IDs are never returned.
+    """
+    reason, events = _split_events(text)
+    if reason is not None:
+        return _unknown(reason)
+    if not events or events[0].get("event") != "init":
+        return _unknown("missing_init")
+    conversation_id = _conversation_id(events[0])
+    if conversation_id is None:
+        return _unknown("invalid_session_identity")
+
+    steps_by_index: dict[int, dict[str, Any]] = {}
+    active_steps: set[int] = set()
+    observed_step_types: dict[int, str] = {}
+    completed_steps: set[int] = set()
+    last_index = -1
+    result_facts: dict[str, Any] | None = None
+    for event in events[1:]:
+        event_type = event.get("event")
+        if event_type not in ("step_update", "result"):
+            return _unknown("unknown_event")
+        if result_facts is not None:
+            return _unknown("event_after_result")
+        if _conversation_id(event) != conversation_id:
+            return _unknown("session_mismatch")
+
+        if event_type == "step_update":
+            update = _mapping(event.get("step_update"))
+            if update is None:
+                return _unknown("invalid_step")
+            index, state, step_type = update.get("step_index"), update.get("state"), update.get("step_type")
+            if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+                return _unknown("invalid_step_index")
+            if not isinstance(state, str) or state not in STATES:
+                return _unknown("invalid_state")
+            if not isinstance(step_type, str) or step_type not in STEP_TYPES:
+                return _unknown("unknown_step_type")
+            if index < last_index:
+                return _unknown("step_order")
+            last_index = index
+            if index not in observed_step_types and len(observed_step_types) >= MAX_STEPS:
+                return _unknown("step_limit")
+            prior_type = observed_step_types.get(index)
+            if prior_type is not None and prior_type != step_type:
+                return _unknown("conflicting_step_type")
+            observed_step_types[index] = step_type
+            duration = update.get("duration_seconds")
+            safe_duration = _number(duration) if duration is not None else None
+            if duration is not None and safe_duration is None:
+                return _unknown("invalid_duration")
+            safe_usage = _usage(update.get("usage"))
+            if safe_usage is False:
+                return _unknown("invalid_usage")
+            if state == "ACTIVE":
+                if index in completed_steps:
+                    return _unknown("step_state_regression")
+                active_steps.add(index)
+                continue
+            fact: dict[str, Any] = {"step_index": index, "step_type": step_type}
+            if safe_duration is not None:
+                fact["duration_seconds"] = safe_duration
+            if safe_usage is not None:
+                fact["usage"] = safe_usage
+            prior = steps_by_index.get(index)
+            if prior is not None and prior != fact:
+                return _unknown("conflicting_step")
+            steps_by_index[index] = fact
+            active_steps.discard(index)
+            completed_steps.add(index)
+            continue
+
+        facts = _result_facts(event.get("result"))
+        if isinstance(facts, str):
+            return _unknown(facts)
+        result_facts = facts
+
+    if result_facts is None:
+        return _unknown("missing_result")
+    if active_steps:
+        return _unknown("step_unfinished")
+    return {"complete": True, "reason": None, "result": result_facts,
+            "steps": [steps_by_index[index] for index in sorted(steps_by_index)]}
+
+
+def last_call_input(steps: list[dict[str, Any]]) -> int | None:
+    """Context of the turn's last model call (#524): input plus cache reads of the last finished agent_response step.
+
+    In agy streams `total_tokens = input_tokens + output_tokens`, so cache reads are not part of `input_tokens`. That
+    step without input counters gives no reading; an earlier step's figure is never used instead."""
+    answer = next((step for step in reversed(steps) if step.get("step_type") == "agent_response"), None)
+    usage: object = answer.get("usage") if answer else None
+    if not isinstance(usage, dict):
+        return None
+    counters = cast(dict[str, int], usage)
+    if "input_tokens" not in counters and "cache_read_tokens" not in counters:
+        return None
+    total = counters.get("input_tokens", 0) + counters.get("cache_read_tokens", 0)
+    return total or None
+
+
+def encode_user_line(prompt: str) -> bytes:
+    """The one stdin message of `agy --input-format stream-json`: pure ASCII, one trailing newline, then EOF."""
+    message = {"event": "user", "message": {"role": "user", "content": prompt}}
+    return json.dumps(message, ensure_ascii=True, separators=(",", ":")).encode("ascii") + b"\n"
+
+
+def _framing(events: list[dict[str, Any]]) -> str | None:
+    """Decision D1: `init` first, one conversation id wherever one appears, exactly one `result` and it is last,
+    valid terminal fields, and a string `response` for SUCCESS. Step events are never judged here (D2)."""
+    if not events or events[0].get("event") != "init":
+        return "missing_init"
+    conversation_id = _conversation_id(events[0])
+    if conversation_id is None:
+        return "invalid_session_identity"
+    for event in events[1:]:
+        kind = event.get("event")
+        holder = event if kind == "init" else _mapping(event.get("step_update")) if kind == "step_update" else None
+        if holder is not None and "conversation_id" in holder and holder["conversation_id"] != conversation_id:
+            return "session_mismatch"
+    results = [index for index, event in enumerate(events) if event.get("event") == "result"]
+    if not results:
+        return "missing_result"
+    if results[0] != len(events) - 1:
+        return "event_after_result"
+    facts = _result_facts(events[-1].get("result"))
+    if isinstance(facts, str):
+        return facts
+    if _conversation_id(events[-1]) != conversation_id:
+        return "session_mismatch"
+    if facts["status"] == "SUCCESS" and not isinstance(events[-1]["result"].get("response"), str):
+        return "invalid_response"
+    return None
+
+
+def _unknown_step_types(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """The count of distinct unknown step types, and their display names in first-seen order: each cut to 40
+    characters of [a-z0-9_], de-duplicated after that, at most 5."""
+    names: dict[str, None] = {}
+    shown: dict[str, None] = {}
+    for event in events:
+        update = _mapping(event.get("step_update")) if event.get("event") == "step_update" else None
+        step_type = update.get("step_type") if update is not None else None
+        if isinstance(step_type, str) and step_type not in STEP_TYPES and step_type not in names:
+            names[step_type] = None
+            if len(shown) < MAX_UNKNOWN_NAMES:
+                shown[_UNSAFE_NAME_CHAR.sub("_", step_type[:MAX_UNKNOWN_NAME_CHARS])] = None
+    return {"unknown_step_types": list(shown), "unknown_step_type_count": len(names)}
+
+
+def terminal_result(stdout: bytes) -> dict[str, Any]:
+    """Observe the terminal event of a captured stream: `complete`, `absent` (no terminal) or `invalid` (decision D).
+
+    Delivery rests on the framing and the terminal only (`_framing`); step events never change the observation.
+    The full validator still runs for telemetry: unless it reports complete, `validation` carries its reason and
+    the bounded unknown step type names, and the caller records usage as unknown. For SUCCESS only,
+    `result.response` (a string) is returned; no other field is read by name except the validated conversation id.
+    """
+    observed: dict[str, Any] = {"observation": "invalid", "reason": None, "status": None, "usage": None,
+                                "conversation_id": None, "terminal_line": None, "response": None, "validation": None,
+                                "last_call_input": None}
+    try:
+        text = stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return {**observed, "reason": "invalid_encoding"}
+    if not text.strip():
+        return {**observed, "observation": "absent", "reason": "no_output"}
+    reason, events = _split_events(text)
+    reason = reason or _framing(events)
+    if reason is not None:
+        return {**observed, "observation": "absent" if reason == "missing_result" else "invalid", "reason": reason}
+    terminal_line = [line for line in text.split("\n") if line.strip()][-1]
+    result = cast(dict[str, Any], events[-1]["result"])
+    facts = cast(dict[str, Any], _result_facts(result))
+    checked = parse_ag_stream_json(text)
+    validation = None if checked["complete"] else {"reason": checked["reason"], **_unknown_step_types(events)}
+    return {**observed, "observation": "complete", "status": facts["status"], "usage": facts.get("usage"),
+            "conversation_id": result.get("conversation_id"), "terminal_line": terminal_line,
+            "response": result.get("response") if facts["status"] == "SUCCESS" else None, "validation": validation,
+            "last_call_input": last_call_input(checked["steps"]) if checked["complete"] else None}
+
+
+class QuotaMatch(NamedTuple):
+    reason: str
+    reset_time: str | None
+    reset_phrase: str | None
+    line: str
+
+
+def terminal_quota(terminal_line: str) -> QuotaMatch | None:
+    """First quota or usage-limit line among every string (keys and values) of one validated terminal event.
+
+    Full lines are classified before anything is shortened; the reset and its phrase come from the same match.
+    """
+    stack: list[object] = [json.loads(terminal_line)]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, str):
+            for line in node.splitlines():
+                refusal = common.classify_refusal_text(line)
+                if refusal is not None and refusal["reason"] in ("quota_exhausted", "usage_limit"):
+                    m = common.reset_match(line)
+                    return QuotaMatch(refusal["reason"], m.group(1).strip() if m else None, m.group(0) if m else None, line)
+        elif isinstance(node, dict):
+            for key, value in reversed(list(cast(dict[str, Any], node).items())):
+                stack.append(value)
+                stack.append(key)
+        elif isinstance(node, list):
+            stack.extend(reversed(cast(list[Any], node)))
+    return None
+
+
+AG_LIMIT_SUMMARY_CHARS = 100  # the first line of an ag stream quota error: "<prefix> (<reset phrase>)"
+_AG_LIMIT_SUMMARY = {"quota_exhausted": "Individual quota reached", "usage_limit": "usage limit reached"}
+
+
+def _limit_evidence(text: str) -> tuple[str, str | None] | None:
+    """The two steps of `cli.app._provider_limit`: the first limit line gives the reason, the whole text the reset."""
+    for line in text.splitlines():
+        r = common.classify_refusal_text(line.split(": ", 1)[1] if line.startswith(("ag exited", "cx exited", "cc exited")) else line)
+        if r is not None and r["reason"] in ("quota_exhausted", "usage_limit"):
+            return r["reason"], common.extract_reset_time(text)
+    return None
+
+
+def _ag_quota_error(match: QuotaMatch, status: str, returncode: int | None, san: Sanitizer) -> str:
+    """Summary (with the verbatim reset phrase), bounded excerpt of the matched line, status; re-parsed to prove it."""
+    prefix = _AG_LIMIT_SUMMARY[match.reason]
+    candidates = [san.clean(f"{prefix} ({match.reset_phrase}{end}") for end in (")", " )")] if match.reset_phrase else []
+    summary = next((c for c in candidates if len(c) <= AG_LIMIT_SUMMARY_CHARS
+                    and _limit_evidence(c) == (match.reason, match.reset_time)), san.clean(prefix))
+    excerpt = san.clean(match.line, common.EXCERPT_CHARS - len(summary) - 1 - len("...[truncated]"))
+    status_line = f"ag stream result {status} (exit {returncode})"
+    for lines in ((summary, excerpt, status_line), (summary, status_line)):
+        text = "\n".join(lines)
+        if _limit_evidence(text) == (match.reason, match.reset_time):
+            return text
+    return "\n".join((san.clean(prefix), status_line))
+
+
+REFUSAL_RESET_CHARS = 40  # a reset phrase like "20h9m47s" or an ISO instant; anything longer is not trusted
+# The whole value must be a duration, a clock time or an ISO instant before a refusal records it (#503 review).
+_RESET_VALUE = re.compile(
+    r"(?:\d+[wdhms])+|\d{1,2}(?::\d{2}){0,2}\s?(?:[ap]\.?m\.?)?"
+    r"|\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?", re.IGNORECASE)
+
+
+def quota_refusal_before_work(res: ProcessResult, san: Sanitizer) -> dict[str, Any] | None:
+    """A quota or usage-limit terminal of a fully validated stream with no tool step (#503), else None.
+
+    The stream transport reports tool steps, so a validated stream (framing, every step known and finished) whose
+    streamed steps are contiguous and include no `tool` proves that no tool ran: the delivery settles as
+    NOT_EXECUTED like a cx or cc refusal. Steps before the first streamed one are not streamed by agy (the turn's
+    input, earlier turns); a gap between streamed steps could hide a tool, so it stays uncertain. The limit must
+    come from the terminal's error fields, never from `response`. Anything else stays uncertain.
+    """
+    if res.stdout_truncated:
+        return None
+    term = terminal_result(res.stdout)
+    if term["observation"] == "absent" and term["reason"] == "no_output":
+        # No event at all: agy never opened a conversation, so no tool ran; a nonzero exit whose first stderr line is a
+        # limit is the refusal (the argv transport never reaches here: its empty stdout proves nothing, #512).
+        match = stderr_quota(res.stderr) if res.returncode else None
+        return None if match is None else _quota_refusal(match, san)
+    if term["observation"] != "complete" or term["status"] == "SUCCESS" or term["validation"] is not None:
+        return None
+    steps = parse_ag_stream_json(res.stdout.decode("utf-8"))["steps"]
+    indices = [step["step_index"] for step in steps]
+    if any(step["step_type"] == "tool" for step in steps) or any(b != a + 1 for a, b in zip(indices, indices[1:])):
+        return None
+    terminal = json.loads(term["terminal_line"])
+    errors = {key: value for key, value in cast(dict[str, Any], terminal["result"]).items() if key != "response"}
+    match = terminal_quota(json.dumps({**terminal, "result": errors})) or stderr_quota(res.stderr)
+    return None if match is None else _quota_refusal(match, san)
+
+
+def _quota_refusal(match: QuotaMatch, san: Sanitizer) -> dict[str, Any]:
+    reset = san.clean(match.reset_time) if match.reset_time else None
+    trusted = reset is not None and len(reset) <= REFUSAL_RESET_CHARS and _RESET_VALUE.fullmatch(reset) is not None
+    return {"reason": match.reason, "reset_time": reset if trusted else None, "message": _AG_LIMIT_SUMMARY[match.reason]}
+
+
+def stderr_quota(stderr: bytes) -> QuotaMatch | None:
+    """The limit the FIRST non-blank stderr line states (`error: Third-party quota reached ... Resets in 1h4m55s`), else None.
+
+    agy repeats a quota error on stderr and may leave the terminal event without a message; like the invalid-model
+    refusal, only the first line counts (a prompt or a tool output never reaches the start of agy's own stderr)."""
+    first = next((line.strip() for line in decode_stderr(stderr).split("\n") if line.strip()), "")
+    refusal = common.classify_refusal_text(first) if first else None
+    if refusal is None or refusal["reason"] not in ("quota_exhausted", "usage_limit"):
+        return None
+    m = common.reset_match(first)
+    return QuotaMatch(refusal["reason"], m.group(1).strip() if m else None, m.group(0) if m else None, first)
+
+
+# #536: agy rejects an unknown `--model` while it validates its arguments, before it opens a conversation: exit 1,
+# no `init` event, and stderr `error: invalid model selection (--model "<id>" --effort "<e>"): ...`
+# (docs/model-profiles/live-check-2026-12-01.md). The echoed id must be the one PeerHub passed.
+_INVALID_MODEL = re.compile(r'error:\s*invalid\s+model\s+selection\s+\(--model\s+"([^"\r\n]*)"', re.IGNORECASE)
+_STARTUP_ERROR_KEYS = ("event", "message")
+
+
+def _is_startup_error(event: Mapping[str, Any]) -> bool:
+    """The one recognised stdout shape of a launch that failed before a conversation: `{"event":"error","message":str}`."""
+    return sorted(event) == list(_STARTUP_ERROR_KEYS) and event["event"] == "error" and isinstance(event["message"], str)
+
+
+def invalid_model_before_work(res: ProcessResult, model: str | None) -> dict[str, Any] | None:
+    """An invalid-model refusal that proves no conversation began, else None (either transport).
+
+    Every condition is required: a model was passed, a non-zero exit, no output was truncated, stdout is empty or
+    holds only recognised startup-error objects (any parsable response or other JSON shape stays on the normal
+    path), and the first non-blank stderr line starts with the refusal echoing exactly that model.
+    A prompt never reaches that line's start, and without a conversation agy runs no tool.
+    """
+    if not model or not res.returncode or res.output_truncated or res.stdout_truncated:
+        return None
+    try:
+        text = res.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if text.strip():
+        reason, events = _split_events(text)
+        if reason is not None or not all(_is_startup_error(event) for event in events):
+            return None
+    first = next((line.strip() for line in decode_stderr(res.stderr).split("\n") if line.strip()), "")
+    found = _INVALID_MODEL.match(first)
+    if found is None or found.group(1) != model:
+        return None
+    return {"reason": "invalid_model", "reset_time": None, "message": "invalid model selection"}
+
+
+def stream_stdout(res: ProcessResult, san: Sanitizer, payload_len: int) -> tuple[str, dict[str, Any] | None]:
+    """Decide an exited ag stream delivery (design v4 §3.5 rows 4-12, decision D of #369).
+
+    Returns the flat stdout of a delivered SUCCESS and the validator's telemetry verdict (None when complete).
+    Only a terminal event with no terminal observed (`absent`) and a non-zero exit reaches stderr classification.
+    Every other failure line starts with `ag stream` or `ag stdin` and carries stderr flattened to one line,
+    so no anchored limit pattern can match it. A non-string SUCCESS response is `invalid` (row 5).
+    """
+    rc = res.returncode
+    flat = " ".join(common.provider_excerpt(res.stderr, san).split())
+    tail = f" (exit {rc}); stderr: {flat}"
+
+    def fail(message: str) -> RuntimeTargetError:
+        return RuntimeTargetError(message, termination_confirmed=res.termination_confirmed)
+
+    if res.stdout_truncated:
+        raise fail("ag stream incomplete (stdout_truncated)" + tail)
+    term = terminal_result(res.stdout)
+    if term["observation"] == "invalid":
+        raise fail(f"ag stream invalid ({term['reason']})" + tail)
+    if term["observation"] == "absent":
+        if rc != 0:
+            excerpt = common.provider_excerpt(res.stderr, san)
+            raise fail(f"ag exited {rc}{_cause_part(excerpt)}: " + excerpt)
+        raise fail(f"ag stream incomplete ({term['reason']})" + tail)
+    status = term["status"]
+    if status != "SUCCESS":
+        match = terminal_quota(term["terminal_line"]) or stderr_quota(res.stderr)
+        if match is not None:
+            raise fail(_ag_quota_error(match, status, rc, san))
+        terminal = json.loads(term["terminal_line"])
+        errors = {key: value for key, value in terminal["result"].items() if key != "response"}  # never the reply text
+        raise fail(f"ag stream result {status}{_cause_part(json.dumps(errors) + ' ' + flat)}" + tail)
+    if rc != 0:
+        raise fail(f"ag stream SUCCESS but exited {rc}; stderr: {flat}")
+    if res.stdin_state != "complete":
+        raise fail(f"ag stdin write incomplete ({res.stdin_state}, {res.stdin_bytes_written}/{payload_len})" + tail)
+    denied = json.loads(term["terminal_line"])["result"].get("denied_actions")  # the validated terminal event (#371)
+    flat_stdout = json.dumps({"response": term["response"], "conversation_id": term["conversation_id"], "usage": term["usage"],
+                              "denied_actions": denied, "last_call_input_tokens": term["last_call_input"]})
+    return flat_stdout, term["validation"]

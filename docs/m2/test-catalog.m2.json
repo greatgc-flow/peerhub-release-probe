@@ -1,0 +1,3578 @@
+{
+  "schema_version": 2,
+  "generated_on": "2026-10-05",
+  "count": 146,
+  "tests": [
+    {
+      "id": "EXT-001",
+      "tier": "architecture",
+      "title": "Core operates identically with all extensions disabled",
+      "requirements": [
+        "REQ-EXT-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture"
+      ],
+      "setup": "Create clean Core workspace; ensure extension_registry is entirely empty.",
+      "action": "Execute standard M1 E2E workflow (create stream, append record).",
+      "oracle": "Core completes operations with zero extension modules imported; implementation-independent sys.modules snapshot confirms absence.",
+      "failure_injection": "none",
+      "evidence": "sys.modules state + pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "negative",
+        "e2e"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-002",
+      "tier": "architecture",
+      "title": "Core package import graph statically forbids extension imports",
+      "requirements": [
+        "REQ-EXT-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture"
+      ],
+      "setup": "Install package with full M2 code.",
+      "action": "Use static AST traversal on all Core module entrypoints.",
+      "oracle": "No AST import node points to M2 Extension namespaces.",
+      "failure_injection": "none",
+      "evidence": "AST parser traversal dump",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-003",
+      "tier": "schema",
+      "title": "Extension schemas are strictly prefixed against core tables",
+      "requirements": [
+        "REQ-EXT-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema",
+        "sqlite"
+      ],
+      "setup": "Load a valid mock extension containing a DB schema payload.",
+      "action": "Run extension migration.",
+      "oracle": "Raw `sqlite3` PRAGMA table_info confirms all new tables start with 'ext_'; original core tables are exactly matched.",
+      "failure_injection": "none",
+      "evidence": "Raw SQLite schema query",
+      "live_provider": false,
+      "dimensions": [
+        "schema"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-004",
+      "tier": "fault",
+      "title": "Extension disable preserves tables and ignores legacy hooks",
+      "requirements": [
+        "REQ-EXT-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "Enable extension, write data, then change state to DISABLED.",
+      "action": "Restart host and trigger hook event.",
+      "oracle": "Host boots, hook is ignored. Raw `sqlite3` confirms extension table data remains untouched.",
+      "failure_injection": "none",
+      "evidence": "SQLite data checksum + pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "restart"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-005",
+      "tier": "concurrency",
+      "title": "Concurrent enable/disable toggles are fenced via SQLite WAL",
+      "requirements": [
+        "REQ-EXT-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Spawn 2 multiprocessing.Process instances targeting the same extension toggle.",
+      "action": "Process A calls enable(); Process B calls disable().",
+      "oracle": "Strict serialization enforced by DB driver lock. Final state strictly matches the last committed transaction. DB integrity check passes.",
+      "failure_injection": "none",
+      "evidence": "multiprocessing exit codes + raw sqlite3 PRAGMA integrity_check",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-006",
+      "tier": "schema",
+      "title": "Manifest config validation strictly rejects unknown keys",
+      "requirements": [
+        "REQ-EXT-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema"
+      ],
+      "setup": "Craft extension manifest containing undefined property 'rogue_flag'.",
+      "action": "Attempt to load and validate manifest.",
+      "oracle": "Draft202012 Validator throws strict failure. State enters FAILED immediately.",
+      "failure_injection": "none",
+      "evidence": "jsonschema error trace",
+      "live_provider": false,
+      "dimensions": [
+        "schema",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-007",
+      "tier": "schema",
+      "title": "Positive control for manifest validation",
+      "requirements": [
+        "REQ-EXT-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema"
+      ],
+      "setup": "Craft exact perfect extension manifest.",
+      "action": "Attempt to load and validate manifest.",
+      "oracle": "Validation passes perfectly; state advances to VALIDATED.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "schema"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-008",
+      "tier": "fault",
+      "title": "Rollback triggered automatically if extension migration crashes halfway",
+      "requirements": [
+        "REQ-EXT-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "sqlite"
+      ],
+      "setup": "Mock os._exit(1) hook midway through an extension schema script.",
+      "action": "Execute migration.",
+      "oracle": "Process dies. Upon restart, raw `sqlite3` proves DB is in initial valid state; no torn table exists.",
+      "failure_injection": "os._exit_mid_migration",
+      "evidence": "OS exit code + SQLite raw query",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "recovery"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-009",
+      "tier": "idempotency",
+      "title": "Idempotent enable call returns existing state safely",
+      "requirements": [
+        "REQ-EXT-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "idempotency"
+      ],
+      "setup": "Extension is already in ENABLED state.",
+      "action": "Call enable() again.",
+      "oracle": "No DB write occurs (tracked via SQLite total_changes). Request succeeds gracefully.",
+      "failure_injection": "none",
+      "evidence": "SQLite total_changes PRAGMA",
+      "live_provider": false,
+      "dimensions": [
+        "idempotency",
+        "retry"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-010",
+      "tier": "state",
+      "title": "Forbidden transition ENABLED directly to VALIDATED fails",
+      "requirements": [
+        "REQ-EXT-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "Force extension into ENABLED state.",
+      "action": "Attempt API call mapped to VALIDATED transition.",
+      "oracle": "Throws ForbiddenTransitionError immediately without mutating state.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "negative",
+        "restart"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-011",
+      "tier": "state",
+      "title": "Forbidden transition FAILED to ENABLED fails without validation",
+      "requirements": [
+        "REQ-EXT-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "Force extension into FAILED state due to schema error.",
+      "action": "Attempt to enable() extension.",
+      "oracle": "Throws ForbiddenTransitionError. Extension stays FAILED.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-012",
+      "tier": "persistence",
+      "title": "Disabled state safely persists across hard process restart",
+      "requirements": [
+        "REQ-EXT-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "restart"
+      ],
+      "setup": "Set extension to DISABLED.",
+      "action": "os._exit(0) and reboot host.",
+      "oracle": "Registry initialization reads DB correctly; extension loads but remains explicitly DISABLED.",
+      "failure_injection": "os._exit_clean",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "restart",
+        "boundary"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-013",
+      "tier": "fault",
+      "title": "Extension hook runtime exception does not crash Core host",
+      "requirements": [
+        "REQ-EXT-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Inject ZeroDivisionError inside an extension's registered callback.",
+      "action": "Trigger core event firing the callback.",
+      "oracle": "Core event finishes safely; exception is trapped, logged, and extension state enters FAILED.",
+      "failure_injection": "hook_exception",
+      "evidence": "Log ingestion trace + state check",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-014",
+      "tier": "fault",
+      "title": "Missing dependency extension blocks enablement with terminal error",
+      "requirements": [
+        "REQ-EXT-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Manifest requires 'ext_auth' which is absent.",
+      "action": "Attempt to load manifest.",
+      "oracle": "Throws MissingDependencyError; state mapped to FAILED terminal disposition.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "negative",
+        "fault"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-015",
+      "tier": "idempotency",
+      "title": "Duplicate manifest registration of identical ID is rejected",
+      "requirements": [
+        "REQ-EXT-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "idempotency"
+      ],
+      "setup": "Load extension ID 'ext_chat'.",
+      "action": "Attempt to load a different manifest also declaring ID 'ext_chat'.",
+      "oracle": "Throws RegistrationConflictError; original extension remains intact.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "idempotency",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-016",
+      "tier": "state",
+      "title": "Rebuilding extension registry clears internal memory cache safely",
+      "requirements": [
+        "REQ-EXT-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "Load registry, warm up internal Python LRU caches.",
+      "action": "Trigger registry rebuild.",
+      "oracle": "Registry garbage collects old modules; GC tracker proves memory is freed; state reads clean from DB.",
+      "failure_injection": "none",
+      "evidence": "gc.get_objects() tracking",
+      "live_provider": false,
+      "dimensions": [
+        "boundary",
+        "restart"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-017",
+      "tier": "concurrency",
+      "title": "Concurrent read during migration blocks cleanly until commit",
+      "requirements": [
+        "REQ-EXT-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Process A starts 5-second migration script; Process B attempts to read registry.",
+      "action": "Execute simultaneously.",
+      "oracle": "SQLite BusyTimeout correctly pauses Process B; B eventually reads fully updated state. No partial reads.",
+      "failure_injection": "synthetic_delay",
+      "evidence": "Time delta check + multiprocessing exit codes",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-018",
+      "tier": "schema",
+      "title": "Manifest missing strictly required properties fails validation",
+      "requirements": [
+        "REQ-EXT-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema"
+      ],
+      "setup": "Create manifest omitting the required 'version' key.",
+      "action": "Load manifest.",
+      "oracle": "Fails JSONSchema validation with missing required property error.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "schema",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-019",
+      "tier": "schema",
+      "title": "Null values for string typed properties explicitly rejected",
+      "requirements": [
+        "REQ-EXT-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema"
+      ],
+      "setup": "Set manifest 'description' to JSON null.",
+      "action": "Load manifest.",
+      "oracle": "Fails JSONSchema validation strictly on type mismatch.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "schema",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-020",
+      "tier": "schema",
+      "title": "Extension schema migration successfully handles ADD COLUMN",
+      "requirements": [
+        "REQ-EXT-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema"
+      ],
+      "setup": "Deploy v1 of extension schema.",
+      "action": "Run v2 migration applying ADD COLUMN.",
+      "oracle": "Raw sqlite3 confirms column exists and old data retains NULL/default values intact.",
+      "failure_injection": "none",
+      "evidence": "Raw SQLite schema query",
+      "live_provider": false,
+      "dimensions": [
+        "schema",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-021",
+      "tier": "architecture",
+      "title": "Extension DB operates on separate distinct connection schema",
+      "requirements": [
+        "REQ-EXT-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture"
+      ],
+      "setup": "Load core DB and extension DB.",
+      "action": "Run PRAGMA database_list.",
+      "oracle": "Extension tables are logically separate from 'main' core tables (attached or isolated file).",
+      "failure_injection": "none",
+      "evidence": "Raw PRAGMA database_list query",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "schema"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-022",
+      "tier": "state",
+      "title": "State transition DISCOVERED to FAILED succeeds on invalid manifest",
+      "requirements": [
+        "REQ-EXT-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "Scan finds broken manifest folder.",
+      "action": "Attempt validation transition.",
+      "oracle": "State moves strictly from DISCOVERED to FAILED.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-023",
+      "tier": "integration",
+      "title": "Extension host startup completes after Core stream init securely",
+      "requirements": [
+        "REQ-EXT-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Start full application server stack.",
+      "action": "Check boot sequencing logs.",
+      "oracle": "Core dependencies initialize first; extension host binds afterward, proving architectural layering.",
+      "failure_injection": "none",
+      "evidence": "Boot log sequence trace",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "architecture"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-024",
+      "tier": "fault",
+      "title": "Extension schema downgrade strictly throws explicit error",
+      "requirements": [
+        "REQ-EXT-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Migrate extension to v3.",
+      "action": "Attempt to load manifest demanding v2 migration.",
+      "oracle": "Throws DowngradeNotSupportedError; state aborts gracefully.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "negative",
+        "fault"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-001",
+      "tier": "integration",
+      "title": "Blob is fully durable on disk before Core Record reference append",
+      "requirements": [
+        "REQ-ART-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "ordering",
+        "persistence"
+      ],
+      "setup": "Stage blob and mock the Core Record append function to crash immediately.",
+      "action": "Execute Artifact commit pipeline.",
+      "oracle": "System crashes. Upon restart, raw `os.stat` proves the blob exists fully durable on disk, but no DB record exists. Orphan cleanup will catch it.",
+      "failure_injection": "crash_before_core_append",
+      "evidence": "os.stat filesystem check + SQLite query",
+      "live_provider": false,
+      "dimensions": [
+        "crash",
+        "ordering",
+        "persistence"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-002",
+      "tier": "fault",
+      "title": "Crash injected between commit and metadata write leaves orphan safely",
+      "requirements": [
+        "REQ-ART-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "crash"
+      ],
+      "setup": "Hook os._exit(1) immediately after the atomic `os.rename` operation.",
+      "action": "Attempt stage and commit.",
+      "oracle": "Process dies. File exists at final digest path on disk. Metadata DB has no record. System restarts safely.",
+      "failure_injection": "os._exit_after_rename",
+      "evidence": "os.stat raw checks",
+      "live_provider": false,
+      "dimensions": [
+        "crash",
+        "persistence"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-003",
+      "tier": "fault",
+      "title": "Disk-full (ENOSPC) during stage leaves no corrupted commit",
+      "requirements": [
+        "REQ-ART-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Mock os.write to throw IOError(ENOSPC) halfway through staging chunk writes.",
+      "action": "Attempt to stage file.",
+      "oracle": "Commit fails explicitly. Partial temp file is aggressively removed. Final committed digest path `os.path.exists` is false.",
+      "failure_injection": "mock_enospc",
+      "evidence": "os.path.exists checks",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "negative",
+        "atomic"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-004",
+      "tier": "fault",
+      "title": "Partial copy/read interruption aborts staging securely",
+      "requirements": [
+        "REQ-ART-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Stream input generator intentionally throws exception midway through sending payload.",
+      "action": "Staging pipeline processes stream.",
+      "oracle": "Pipeline traps error, cleans up `.tmp` staging file, and aborts before DIGESTED state.",
+      "failure_injection": "stream_read_error",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "negative",
+        "atomic"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-005",
+      "tier": "security",
+      "title": "Path traversal attempts in artifact reference are strictly rejected",
+      "requirements": [
+        "REQ-ART-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Craft malicious artifact reference with digest '../foo'.",
+      "action": "Attempt to resolve and open the artifact.",
+      "oracle": "System strictly rejects the request via regex/path boundary validation. File read never executes.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative",
+        "boundary"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-006",
+      "tier": "security",
+      "title": "Symlinks in payload or path are rejected as security violation",
+      "requirements": [
+        "REQ-ART-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Create an OS symlink pointing outside the workspace and pass it as artifact source.",
+      "action": "Attempt to stage artifact.",
+      "oracle": "os.path.islink validation catches symlink and throws SecurityBoundaryError.",
+      "failure_injection": "none",
+      "evidence": "os.path.islink raw check + pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-007",
+      "tier": "security",
+      "title": "Windows junction and reparse points rejected securely",
+      "requirements": [
+        "REQ-ART-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Create Windows junction point in the test payload.",
+      "action": "Attempt to stage artifact.",
+      "oracle": "Windows specific `os.stat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT` detects and aborts.",
+      "failure_injection": "none",
+      "evidence": "raw Windows os.stat bits",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-008",
+      "tier": "security",
+      "title": "Unicode normalization collisions on Windows detected and rejected",
+      "requirements": [
+        "REQ-ART-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Stage a file named with NFC unicode. Attempt to stage same content with NFD unicode equivalent.",
+      "action": "Commit both.",
+      "oracle": "Digests are unique, but Windows FS might fold them. Implementation enforces strictly explicit ASCII hex digests mapping, preventing this entirely.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative",
+        "compatibility"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-009",
+      "tier": "immutability",
+      "title": "Tampered blob read detects bit-flip mismatch explicitly",
+      "requirements": [
+        "REQ-ART-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "immutability"
+      ],
+      "setup": "Commit a valid blob. Manually open file on disk and flip one byte.",
+      "action": "Call ArtifactStore.verify() and open_read().",
+      "oracle": "Implementation streams file through hashlib on read, detects mismatch with DB metadata, and throws ArtifactTamperedError immediately.",
+      "failure_injection": "manual_file_edit",
+      "evidence": "raw hashlib mismatch logs",
+      "live_provider": false,
+      "dimensions": [
+        "immutability",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-010",
+      "tier": "immutability",
+      "title": "Zero-byte overwrite of committed artifact detected securely",
+      "requirements": [
+        "REQ-ART-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "immutability"
+      ],
+      "setup": "Commit a valid 5KB blob. Externally truncate file to 0 bytes on disk.",
+      "action": "Call ArtifactStore.open_read().",
+      "oracle": "Size check against metadata catches mismatch before full hash, throwing ArtifactTamperedError.",
+      "failure_injection": "manual_file_truncate",
+      "evidence": "os.stat size vs DB size assertion",
+      "live_provider": false,
+      "dimensions": [
+        "immutability",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-011",
+      "tier": "capacity",
+      "title": "Huge file (>2GB) staging chunking prevents MemoryError (OOM)",
+      "requirements": [
+        "REQ-ART-010"
+      ],
+      "priority": "P0",
+      "markers": [
+        "capacity"
+      ],
+      "setup": "Use synthetic sparse file or stream generator generating 2.1GB of data.",
+      "action": "Stage and commit artifact.",
+      "oracle": "Memory usage profile remains flat (<50MB). File commits successfully. Raw OS stat confirms 2.1GB size.",
+      "failure_injection": "none",
+      "evidence": "psutil memory check + os.stat",
+      "live_provider": false,
+      "dimensions": [
+        "capacity",
+        "positive",
+        "negative"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-012",
+      "tier": "security",
+      "title": "Windows case-insensitive file system collision rejected securely",
+      "requirements": [
+        "REQ-ART-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "If digesting relied on names instead of pure hashes, collisions occur. Ensure strict SHA256 hex naming.",
+      "action": "Review layout constraints.",
+      "oracle": "Artifacts are named purely by lowercase SHA256 hex. Impossible to collide on case.",
+      "failure_injection": "none",
+      "evidence": "Design assertion via pytest",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative",
+        "compatibility"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-013",
+      "tier": "security",
+      "title": "Windows reserved device names (CON, NUL) strictly rejected",
+      "requirements": [
+        "REQ-ART-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Pass 'CON' and 'NUL' as artifact reference names.",
+      "action": "Attempt to resolve paths.",
+      "oracle": "Validation layer blocks reserved words before hitting OS layer.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative",
+        "compatibility"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-014",
+      "tier": "security",
+      "title": "Long paths (>260 chars) on Windows handled gracefully",
+      "requirements": [
+        "REQ-ART-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Construct workspace base path exactly 255 chars long.",
+      "action": "Stage and commit artifact (adding 64 char digest).",
+      "oracle": "System uses Windows `\\\\?\\` long path prefix internally, completing successfully without OS limit crash.",
+      "failure_injection": "none",
+      "evidence": "os.path.exists via long path prefix",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "compatibility"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-015",
+      "tier": "security",
+      "title": "NUL byte in reference filename strictly rejected",
+      "requirements": [
+        "REQ-ART-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Craft artifact reference containing '\\x00'.",
+      "action": "Attempt to resolve path.",
+      "oracle": "Regex blocks NUL byte before OS throws ValueError.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-016",
+      "tier": "concurrency",
+      "title": "Concurrent staging of identical payload across 2 processes fenced cleanly",
+      "requirements": [
+        "REQ-ART-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Spawn 2 multiprocessing.Process instances writing same bytes to ArtifactStore.",
+      "action": "Both stage simultaneously to `.tmp` files.",
+      "oracle": "Both generate unique `.tmp` suffixes (e.g. via mkstemp). Both successfully digest. Only one wins the atomic rename to final digest, the other ignores FileExistsError (idempotent).",
+      "failure_injection": "none",
+      "evidence": "multiprocessing exit codes + os.stat count",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "fencing"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-017",
+      "tier": "idempotency",
+      "title": "Idempotent commit of already existing artifact succeeds seamlessly",
+      "requirements": [
+        "REQ-ART-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "idempotency"
+      ],
+      "setup": "Artifact already committed and VERIFIED.",
+      "action": "Upload identical artifact again.",
+      "oracle": "System recognizes digest matches existing file. Bypasses rewrite, returning existing metadata.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "idempotency",
+        "concurrency"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-018",
+      "tier": "oracle",
+      "title": "Read validation against raw hashlib output strictly matches",
+      "requirements": [
+        "REQ-ART-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "oracle"
+      ],
+      "setup": "Commit a valid blob.",
+      "action": "Run raw Python `hashlib.sha256()` on the physical file.",
+      "oracle": "Raw hashlib output strictly equals the DB metadata digest. No implementation shortcut used.",
+      "failure_injection": "none",
+      "evidence": "hashlib hexdigest assertion",
+      "live_provider": false,
+      "dimensions": [
+        "immutability",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-019",
+      "tier": "oracle",
+      "title": "Read validation confirms OS-level read-only bit on committed blob",
+      "requirements": [
+        "REQ-ART-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "oracle"
+      ],
+      "setup": "Commit a blob.",
+      "action": "Query file attributes.",
+      "oracle": "os.stat confirms `stat.S_IWRITE` is unset (read-only mode 0o444).",
+      "failure_injection": "none",
+      "evidence": "os.stat mode bits",
+      "live_provider": false,
+      "dimensions": [
+        "immutability",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-020",
+      "tier": "state",
+      "title": "State transition STAGED to DIGESTED happens automatically on hash complete",
+      "requirements": [
+        "REQ-ART-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "Open staging stream.",
+      "action": "Finish writing bytes and call close().",
+      "oracle": "State moves STAGED -> DIGESTED immediately.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-021",
+      "tier": "state",
+      "title": "State transition DIGESTED to VERIFIED ensures safety before commit",
+      "requirements": [
+        "REQ-ART-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "File is DIGESTED.",
+      "action": "Call verification check.",
+      "oracle": "Artifact internal state strictly transitions from DIGESTED to VERIFIED; subsequent commit API calls are unblocked and OS file locks (if any) are released.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-022",
+      "tier": "state",
+      "title": "State transition VERIFIED to COMMITTED wraps atomic file rename",
+      "requirements": [
+        "REQ-ART-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "File is VERIFIED.",
+      "action": "Call commit().",
+      "oracle": "os.rename executes, state enters COMMITTED.",
+      "failure_injection": "none",
+      "evidence": "os.path.exists on final path",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-023",
+      "tier": "state",
+      "title": "Forbidden transition STAGED directly to COMMITTED aborts securely",
+      "requirements": [
+        "REQ-ART-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-transition"
+      ],
+      "setup": "File is STAGED.",
+      "action": "Force bypass to call commit().",
+      "oracle": "Throws ForbiddenTransitionError. OS rename never executes.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-transition",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-024",
+      "tier": "idempotency",
+      "title": "Idempotent retry of committed artifact returns existing record entirely from DB",
+      "requirements": [
+        "REQ-ART-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "idempotency"
+      ],
+      "setup": "File COMMITTED. Mock OS filesystem read methods.",
+      "action": "Query artifact commit status.",
+      "oracle": "DB query returns success. Mock OS methods show zero reads triggered.",
+      "failure_injection": "none",
+      "evidence": "mock call count == 0",
+      "live_provider": false,
+      "dimensions": [
+        "idempotency",
+        "concurrency"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-025",
+      "tier": "idempotency",
+      "title": "Duplicate artifact upload results in single blob storage on disk",
+      "requirements": [
+        "REQ-ART-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "duplicate"
+      ],
+      "setup": "Upload identical payload from 5 separate requests sequentially.",
+      "action": "Verify storage space.",
+      "oracle": "Raw `os.listdir` shows exactly one physical file in the artifact directory.",
+      "failure_injection": "none",
+      "evidence": "os.listdir count == 1",
+      "live_provider": false,
+      "dimensions": [
+        "idempotency",
+        "duplicate"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-026",
+      "tier": "immutability",
+      "title": "Positive control for immutability: valid untouched artifact reads fine",
+      "requirements": [
+        "REQ-ART-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "immutability"
+      ],
+      "setup": "Commit completely normal artifact.",
+      "action": "Read thoroughly.",
+      "oracle": "Reads 100% of bytes successfully without Tamper error.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "immutability",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-027",
+      "tier": "security",
+      "title": "Positive control for path traversal: legitimate deep valid path succeeds",
+      "requirements": [
+        "REQ-ART-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security"
+      ],
+      "setup": "Reference is a valid 64-char hex digest string.",
+      "action": "Resolve path.",
+      "oracle": "Path resolves cleanly into the scoped artifact directory without raising Boundary error.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-028",
+      "tier": "integration",
+      "title": "Orphan cleanup routine correctly identifies unreferenced physical blobs",
+      "requirements": [
+        "REQ-ART-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Create dummy valid file in artifacts directory manually.",
+      "action": "Run `garbage_collect_orphans()`.",
+      "oracle": "Routine deletes the dummy file since no Core stream Record points to it.",
+      "failure_injection": "none",
+      "evidence": "os.path.exists == False post-GC",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-029",
+      "tier": "integration",
+      "title": "Extension generating artifact cleanly links to ArtifactStore port",
+      "requirements": [
+        "REQ-ART-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Mock extension emitting an artifact.",
+      "action": "Host routing hands artifact to ArtifactStore.",
+      "oracle": "Core records the reference exactly matching the emitted hash.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "boundary"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-030",
+      "tier": "fault",
+      "title": "Crash injected during atomic rename rolls back cleanly",
+      "requirements": [
+        "REQ-ART-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "crash"
+      ],
+      "setup": "Mock os.rename to `os._exit(1)` midway.",
+      "action": "Trigger commit.",
+      "oracle": "Process dies. Upon restart, staging file exists in `.tmp`, final file does not. Orphan sweep removes `.tmp`.",
+      "failure_injection": "os._exit_in_rename",
+      "evidence": "os.stat on .tmp and final paths",
+      "live_provider": false,
+      "dimensions": [
+        "crash",
+        "ordering"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-031",
+      "tier": "capacity",
+      "title": "NUL byte within payload content is processed completely correctly",
+      "requirements": [
+        "REQ-ART-010"
+      ],
+      "priority": "P0",
+      "markers": [
+        "capacity"
+      ],
+      "setup": "Payload contains binary `\\x00` bytes internally.",
+      "action": "Stage and commit.",
+      "oracle": "Hashing and OS write succeed seamlessly; no string termination truncates the file.",
+      "failure_injection": "none",
+      "evidence": "os.stat size matches exact binary length",
+      "live_provider": false,
+      "dimensions": [
+        "capacity",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-032",
+      "tier": "capacity",
+      "title": "Empty 0-byte artifact processes as a valid legitimate file",
+      "requirements": [
+        "REQ-ART-010"
+      ],
+      "priority": "P0",
+      "markers": [
+        "capacity"
+      ],
+      "setup": "Stage completely empty string/bytes.",
+      "action": "Commit.",
+      "oracle": "Succeeds. Digest equals SHA256 of empty string (e3b0c44298fc1c14...). File size is 0 bytes.",
+      "failure_injection": "none",
+      "evidence": "hashlib empty string digest assertion",
+      "live_provider": false,
+      "dimensions": [
+        "capacity",
+        "boundary"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-033",
+      "tier": "concurrency",
+      "title": "Read stream blocks or handles concurrent deletion via open file handle safety",
+      "requirements": [
+        "REQ-ART-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Open file for streaming read. While open, trigger GC/delete in separate thread.",
+      "action": "Continue reading.",
+      "oracle": "Windows OS lock prevents deletion of open file, OR Linux inode retention allows read to finish seamlessly. Result: read succeeds.",
+      "failure_injection": "concurrent_delete",
+      "evidence": "Read bytes matched expected completely",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "fencing"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-034",
+      "tier": "fault",
+      "title": "Exception terminal disposition handles missing physical blob gracefully",
+      "requirements": [
+        "REQ-ART-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Core references valid digest. File deleted manually from disk.",
+      "action": "Attempt to read artifact via Core.",
+      "oracle": "Throws explicitly typed ArtifactNotFoundError instead of raw OS FileNotFoundError. State logs warning, does not crash.",
+      "failure_injection": "manual_file_delete",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-035",
+      "tier": "integration",
+      "title": "Corrupted DB metadata still allows blob read if payload hash strictly verifies",
+      "requirements": [
+        "REQ-ART-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Delete ArtifactStore local metadata row. File remains on disk.",
+      "action": "Core asks for artifact read.",
+      "oracle": "Store recovers by hashing physical file on demand; matches requested digest, succeeds.",
+      "failure_injection": "manual_db_row_delete",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-036",
+      "tier": "integration",
+      "title": "Missing artifact reference structurally raises domain error",
+      "requirements": [
+        "REQ-ART-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Provide invalid digest format.",
+      "action": "Call resolve.",
+      "oracle": "Throws explicit InvalidArtifactReferenceError without touching the file system or executing any OS-level path resolution, returning structurally safe failure.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-001",
+      "tier": "integration",
+      "title": "Stream records append successfully before projection updates",
+      "requirements": [
+        "REQ-WRK-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "durability",
+        "work"
+      ],
+      "setup": "Active core stream and work engine.",
+      "action": "Append m2.work.created record to stream.",
+      "oracle": "Stream record is durable; projection reduces it to OPEN state with revision 1.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "durability",
+        "positive",
+        "architecture",
+        "integration"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-002",
+      "tier": "integration",
+      "title": "Replaying ordered stream records reconstructs identical work projection state",
+      "requirements": [
+        "REQ-WRK-001",
+        "REQ-WRK-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "recovery",
+        "work"
+      ],
+      "setup": "Multiple work items with transitions in stream.",
+      "action": "Drop projection DB and run rebuild_projection.",
+      "oracle": "Projection restored to 100% identical state, revisions, and status.",
+      "failure_injection": "database loss",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "recovery",
+        "durability"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-003",
+      "tier": "unit",
+      "title": "Work lifecycle transitions OPEN -> ACTIVE <-> BLOCKED/PAUSED -> DONE/FAILED",
+      "requirements": [
+        "REQ-WRK-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "work"
+      ],
+      "setup": "Open work item.",
+      "action": "Perform nominal lifecycle state transitions.",
+      "oracle": "Each valid transition succeeds and increments revision by 1.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state_machine",
+        "positive",
+        "lifecycle"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-004",
+      "tier": "unit",
+      "title": "Work cancellation from non-terminal states succeeds",
+      "requirements": [
+        "REQ-WRK-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "work"
+      ],
+      "setup": "Work item in OPEN, ACTIVE, or PAUSED state.",
+      "action": "Transition to CANCELLED.",
+      "oracle": "State moves to CANCELLED and revision increments.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state_machine",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-005",
+      "tier": "concurrency",
+      "title": "Concurrent transition on same revision rejects second caller with WorkRevisionConflictError",
+      "requirements": [
+        "REQ-WRK-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency",
+        "work"
+      ],
+      "setup": "Work item at revision R.",
+      "action": "Two callers attempt transition expecting revision R simultaneously.",
+      "oracle": "First caller succeeds to revision R+1; second caller receives WorkRevisionConflictError.",
+      "failure_injection": "concurrency race",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "negative",
+        "idempotency"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-006",
+      "tier": "unit",
+      "title": "Forbidden transition from terminal states raises ForbiddenTransitionError",
+      "requirements": [
+        "REQ-WRK-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "work"
+      ],
+      "setup": "Work item in DONE, FAILED, or CANCELLED state.",
+      "action": "Attempt transition to ACTIVE or PAUSED.",
+      "oracle": "Raises ForbiddenTransitionError; work item remains unchanged.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state_machine",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-007",
+      "tier": "unit",
+      "title": "Querying or mutating non-existent work_id raises WorkNotFoundError",
+      "requirements": [
+        "REQ-WRK-001"
+      ],
+      "priority": "P1",
+      "markers": [
+        "unit",
+        "work"
+      ],
+      "setup": "Empty projection.",
+      "action": "Query or transition unknown work_id.",
+      "oracle": "Raises WorkNotFoundError cleanly.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "unit",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-008",
+      "tier": "fault",
+      "title": "Malformed record payload in stream is gracefully ignored by reducer",
+      "requirements": [
+        "REQ-WRK-001"
+      ],
+      "priority": "P1",
+      "markers": [
+        "fault",
+        "work"
+      ],
+      "setup": "Stream containing a corrupted work record payload.",
+      "action": "Run reducer / projection replay.",
+      "oracle": "Corrupted record is skipped without crashing; valid work items remain intact.",
+      "failure_injection": "data corruption",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "durability"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-009",
+      "tier": "unit",
+      "title": "Duplicate work creation with identical ID is rejected",
+      "requirements": [
+        "REQ-WRK-001"
+      ],
+      "priority": "P1",
+      "markers": [
+        "unit",
+        "work"
+      ],
+      "setup": "Existing work item 'w1'.",
+      "action": "Attempt create_work with same id 'w1'.",
+      "oracle": "Raises WorkAlreadyExistsError.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "unit",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-010",
+      "tier": "integration",
+      "title": "Checkpoints save intermediate execution state and increment revision",
+      "requirements": [
+        "REQ-WRK-004"
+      ],
+      "priority": "P1",
+      "markers": [
+        "integration",
+        "work"
+      ],
+      "setup": "Active work item.",
+      "action": "Add checkpoint payload.",
+      "oracle": "Checkpoint stored in projection; revision incremented.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-011",
+      "tier": "integration",
+      "title": "Linking artifact digest to work item attaches digest reference immutably",
+      "requirements": [
+        "REQ-WRK-004"
+      ],
+      "priority": "P1",
+      "markers": [
+        "integration",
+        "work"
+      ],
+      "setup": "Committed artifact digest in ArtifactStore.",
+      "action": "Call link_artifact on work item.",
+      "oracle": "Artifact digest appears in work item artifacts list and revision increments.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "integration",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-012",
+      "tier": "durability",
+      "title": "Wiping projection SQLite table and calling rebuild_projection restores full state",
+      "requirements": [
+        "REQ-WRK-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "durability",
+        "work"
+      ],
+      "setup": "Rich history of work items, transitions, checkpoints, and artifacts.",
+      "action": "Execute DROP TABLE on all ext_work tables, then replay all stream records.",
+      "oracle": "Full projection accurately reconstructed matching pre-wipe state.",
+      "failure_injection": "table drop",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "durability",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-001",
+      "tier": "schema",
+      "title": "Skill directory indexing computes canonical deterministic SHA-256 tree digest",
+      "requirements": [
+        "REQ-SKL-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema",
+        "skill"
+      ],
+      "setup": "Valid skill directory with SKILL.md frontmatter, script, and prompt file.",
+      "action": "Call index_skill on the directory.",
+      "oracle": "SkillItem created with computed content digest, parsed name, and declared tags.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "schema",
+        "durability"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-002",
+      "tier": "state",
+      "title": "Skill lifecycle transitions DISCOVERED -> VALIDATED -> ACTIVE",
+      "requirements": [
+        "REQ-SKL-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "skill"
+      ],
+      "setup": "Skill in DISCOVERED state.",
+      "action": "Validate skill and activate it with expected_revision.",
+      "oracle": "Skill state advances to ACTIVE with incremented revision.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-machine",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-003",
+      "tier": "state",
+      "title": "Suspending an active skill moves it to SUSPENDED",
+      "requirements": [
+        "REQ-SKL-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "skill"
+      ],
+      "setup": "Skill in ACTIVE state.",
+      "action": "Call suspend_skill with reason.",
+      "oracle": "Skill state becomes SUSPENDED; revision increments.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-machine",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-004",
+      "tier": "state",
+      "title": "Resuming a suspended skill restores ACTIVE state",
+      "requirements": [
+        "REQ-SKL-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "skill"
+      ],
+      "setup": "Skill in SUSPENDED state.",
+      "action": "Call activate_skill on suspended skill.",
+      "oracle": "Skill state returns to ACTIVE.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-machine",
+        "positive"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-005",
+      "tier": "state",
+      "title": "Retiring a skill moves it to terminal RETIRED state",
+      "requirements": [
+        "REQ-SKL-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "skill"
+      ],
+      "setup": "Skill in ACTIVE or SUSPENDED state.",
+      "action": "Call retire_skill.",
+      "oracle": "Skill state becomes RETIRED; further transitions raise ForbiddenTransitionError.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "state-machine",
+        "negative"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-006",
+      "tier": "state",
+      "title": "Forbidden direct transition DISCOVERED to ACTIVE is rejected",
+      "requirements": [
+        "REQ-SKL-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "state-machine",
+        "skill"
+      ],
+      "setup": "Skill in DISCOVERED state.",
+      "action": "Attempt to directly transition to ACTIVE without VALIDATED.",
+      "oracle": "ForbiddenTransitionError raised; state unchanged.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "negative",
+        "state-machine"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-007",
+      "tier": "lookup",
+      "title": "Querying non-existent skill raises SkillNotFoundError",
+      "requirements": [
+        "REQ-SKL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lookup",
+        "skill"
+      ],
+      "setup": "Empty or initialized skill catalog.",
+      "action": "Call get_skill for unknown ID.",
+      "oracle": "SkillNotFoundError raised.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "negative",
+        "lookup"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-008",
+      "tier": "schema",
+      "title": "Malformed SKILL.md frontmatter raises SkillManifestError",
+      "requirements": [
+        "REQ-SKL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "schema",
+        "skill"
+      ],
+      "setup": "Skill directory with broken YAML frontmatter or missing required name field.",
+      "action": "Attempt to index directory.",
+      "oracle": "SkillManifestError raised; directory not indexed.",
+      "failure_injection": "malformed manifest",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "schema",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-009",
+      "tier": "security",
+      "title": "Post-index file modification detected as tampered",
+      "requirements": [
+        "REQ-SKL-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "integrity"
+      ],
+      "setup": "Indexed skill directory.",
+      "action": "Modify file in skill dir on disk and call verify_skill_integrity.",
+      "oracle": "Raises SkillTamperedError due to content hash mismatch.",
+      "failure_injection": "file mutation",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "fault"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-010",
+      "tier": "security",
+      "title": "Attempt to invoke inactive skill raises UnauthorizedSkillError",
+      "requirements": [
+        "REQ-SKL-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "policy"
+      ],
+      "setup": "Skill in DISCOVERED or SUSPENDED state.",
+      "action": "Attempt to invoke or select skill for work execution.",
+      "oracle": "UnauthorizedSkillError raised (discovery != authorization).",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "policy"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-011",
+      "tier": "catalog",
+      "title": "Capability catalog records declared capabilities with CAS revision gating",
+      "requirements": [
+        "REQ-SKL-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "catalog",
+        "capability"
+      ],
+      "setup": "Initialized capability catalog store.",
+      "action": "Declare capability and mutate with expected revision.",
+      "oracle": "Capability registered and revision advanced monotonically.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "positive",
+        "catalog"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-012",
+      "tier": "catalog",
+      "title": "Conflicting capability declaration is rejected",
+      "requirements": [
+        "REQ-SKL-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "catalog",
+        "concurrency"
+      ],
+      "setup": "Existing capability with revision 1.",
+      "action": "Declare capability with mismatched revision.",
+      "oracle": "CapabilityConflictError raised.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "negative"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-013",
+      "tier": "invariant",
+      "title": "Volatile runtime measurements in capability catalog are strictly rejected",
+      "requirements": [
+        "REQ-SKL-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "architecture"
+      ],
+      "setup": "Attempt to declare capability containing quota, rate_limit, or live ping keys.",
+      "action": "Call declare_capability.",
+      "oracle": "VolatileFactRejectedError raised (Invariant 9).",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "negative",
+        "schema"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-014",
+      "tier": "durability",
+      "title": "Wiping SQLite skill index and replaying stream records + directory scan reconstructs full state",
+      "requirements": [
+        "REQ-SKL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "durability",
+        "recovery"
+      ],
+      "setup": "Multiple skills and capabilities with transitions.",
+      "action": "Wipe index tables and call rebuild_index.",
+      "oracle": "Index accurately restored matching pre-wipe state.",
+      "failure_injection": "table drop",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "durability",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-001",
+      "tier": "unit",
+      "title": "Trace capture produces deterministic, immutable trace records with span IDs and timestamps",
+      "requirements": [
+        "REQ-EVL-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "trace",
+        "immutability"
+      ],
+      "setup": "Initialize trace collector.",
+      "action": "Record trace with multiple nested spans and events.",
+      "oracle": "Serialized trace is immutable and deterministically reproducible with matching span hierarchy.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "trace",
+        "immutability"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-002",
+      "tier": "unit",
+      "title": "Eval dataset stored as Artifact blob with verifiable SHA-256 digest via ArtifactStore",
+      "requirements": [
+        "REQ-EVL-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "dataset",
+        "artifact"
+      ],
+      "setup": "Initialize ArtifactStore and prepare evaluation dataset test cases.",
+      "action": "Register eval dataset into artifact store.",
+      "oracle": "Dataset is saved as immutable blob; hash matches calculated SHA-256 digest.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "storage",
+        "artifact"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-003",
+      "tier": "unit",
+      "title": "Deterministic evaluator calculates metrics against dataset and emits versioned EvalReport with evidence",
+      "requirements": [
+        "REQ-EVL-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "eval",
+        "report"
+      ],
+      "setup": "Trace and golden dataset registered.",
+      "action": "Execute deterministic evaluator over trace against dataset.",
+      "oracle": "EvalReport contains evaluator_type, evaluator_version, scores, verdict, and evidence.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "determinism",
+        "evaluation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-004",
+      "tier": "unit",
+      "title": "Non-deterministic evaluator or missing metadata rejected or yields INCONCLUSIVE",
+      "requirements": [
+        "REQ-EVL-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "eval",
+        "validation"
+      ],
+      "setup": "Evaluator without version or non-conforming spec.",
+      "action": "Execute run_eval with invalid evaluator.",
+      "oracle": "Raises EvaluatorValidationError or returns INCONCLUSIVE verdict.",
+      "failure_injection": "malformed evaluator",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "determinism",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-005",
+      "tier": "architecture",
+      "title": "Invariant 12: Eval results never directly alter Work status or Stream records (collaboration truth isolation)",
+      "requirements": [
+        "REQ-EVL-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "isolation"
+      ],
+      "setup": "Active Work item and evaluation engine.",
+      "action": "Attempt to mutate Work projection or Stream directly via eval output without authorized Peer record.",
+      "oracle": "Raises EvalTruthViolationError; Work status and Stream records remain strictly unchanged.",
+      "failure_injection": "unauthorized truth override",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "isolation",
+        "security"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-006",
+      "tier": "unit",
+      "title": "Tampered eval report fails verification with EvalReportTamperedError",
+      "requirements": [
+        "REQ-EVL-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "integrity"
+      ],
+      "setup": "Valid generated EvalReport.",
+      "action": "Modify score/verdict bytes and call verify_report_integrity.",
+      "oracle": "Raises EvalReportTamperedError.",
+      "failure_injection": "payload tamper",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "integrity"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-007",
+      "tier": "unit",
+      "title": "Feedback signal generated from failed evaluation links to Work entity without contaminating Core stream",
+      "requirements": [
+        "REQ-EVL-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "feedback",
+        "linkage"
+      ],
+      "setup": "Failed EvalReport.",
+      "action": "Create FeedbackSignal linking report to work item.",
+      "oracle": "FeedbackSignal is created with proper provenance link; Core stream has no invalid entries.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "feedback",
+        "provenance"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-008",
+      "tier": "unit",
+      "title": "Telemetry exporter functions in EXPORT_ONLY mode and never writes to CoreStore",
+      "requirements": [
+        "REQ-EVL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "telemetry",
+        "export_only"
+      ],
+      "setup": "Telemetry exporter configured with mock sink.",
+      "action": "Export telemetry events.",
+      "oracle": "Sink receives formatted events; CoreStore database tables are untouched.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "export_only",
+        "architecture"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-009",
+      "tier": "fault",
+      "title": "Telemetry exporter failure isolation: simulated exporter crash does not disrupt CoreStore transaction",
+      "requirements": [
+        "REQ-EVL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "isolation"
+      ],
+      "setup": "Exporter sink that intentionally raises runtime exception.",
+      "action": "Perform CoreStore append_record or work transition with crashing exporter attached.",
+      "oracle": "Core transaction succeeds completely; TelemetryExportError handled and isolated.",
+      "failure_injection": "sink crash",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault_isolation",
+        "durability"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-010",
+      "tier": "integration",
+      "title": "Regression feedback loop: reproducing a trace as a dataset entry and verifying automated regression detection",
+      "requirements": [
+        "REQ-EVL-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "regression",
+        "loop"
+      ],
+      "setup": "Execution trace representing previously fixed bug.",
+      "action": "Convert trace to golden dataset test case and evaluate regression.",
+      "oracle": "Evaluator flags regression if re-introduced, passes when satisfied.",
+      "failure_injection": "regression condition",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "regression",
+        "e2e"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-011",
+      "tier": "concurrency",
+      "title": "Concurrent eval executions do not lock or block CoreStore",
+      "requirements": [
+        "REQ-EVL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Active CoreStore with background write activity.",
+      "action": "Execute multiple parallel eval runs and trace collections.",
+      "oracle": "Zero SQLite lock collisions; eval runs proceed without delaying store operations.",
+      "failure_injection": "concurrency stress",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "isolation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: minimal install runs eval engine without external observability libraries (REL-009)",
+      "requirements": [
+        "REQ-EVL-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment without opentelemetry or dev dependencies.",
+      "action": "Import and execute peerhub.m2.eval module.",
+      "oracle": "All core eval functions, trace capture, and export sinks work without ImportError.",
+      "failure_injection": "missing dev dependencies",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-001",
+      "tier": "unit",
+      "title": "Create backup bundle and verify backup_manifest.json with per-file SHA-256 and reopen proof",
+      "requirements": [
+        "REQ-BCK-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "backup",
+        "manifest"
+      ],
+      "setup": "Active CoreStore with records and physical ArtifactStore with committed blobs.",
+      "action": "Invoke create_backup.",
+      "oracle": "Backup manifest contains valid file digests, record count, generation, and reopen proof passing integrity check.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "backup",
+        "integrity"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-002",
+      "tier": "unit",
+      "title": "Authoritative restore first: restore CoreStore and Artifacts before initializing projections",
+      "requirements": [
+        "REQ-BCK-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "restore",
+        "authoritative"
+      ],
+      "setup": "Valid backup archive.",
+      "action": "Execute restore_authoritative into new directory.",
+      "oracle": "Core SQLite DB and Artifact blobs physically present and verified; derived work DB not yet created.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "restore",
+        "ordering",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-003",
+      "tier": "integration",
+      "title": "Full projection rebuild after disaster restore yields identical work items and offsets",
+      "requirements": [
+        "REQ-BCK-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "rebuild",
+        "equivalence"
+      ],
+      "setup": "Restored authoritative state.",
+      "action": "Invoke rebuild_derived_projections.",
+      "oracle": "Work items, states, revisions, and offsets match original state pre-disaster 100%.",
+      "failure_injection": "disaster wipe",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "rebuild",
+        "durability",
+        "projection"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-004",
+      "tier": "unit",
+      "title": "Generation fencing: restoring an older backup increments generation and blocks stale writers",
+      "requirements": [
+        "REQ-BCK-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fencing",
+        "generation"
+      ],
+      "setup": "Active environment at generation N.",
+      "action": "Restore backup; verify new generation is N+1.",
+      "oracle": "Restoration enforces fenced generation > current generation.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fencing",
+        "concurrency"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-005",
+      "tier": "architecture",
+      "title": "Invariant 11: attempting to restore derived view without authoritative records raises AuthoritativeRestoreOrderError",
+      "requirements": [
+        "REQ-BCK-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "invariant"
+      ],
+      "setup": "Empty or missing authoritative store.",
+      "action": "Attempt to invoke rebuild_derived_projections directly.",
+      "oracle": "Raises AuthoritativeRestoreOrderError; Invariant 11 preserved.",
+      "failure_injection": "missing authoritative db",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "isolation",
+        "invariant"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-006",
+      "tier": "fault",
+      "title": "Corrupted backup file (bit flip) detected and rejected during verification",
+      "requirements": [
+        "REQ-BCK-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "tamper"
+      ],
+      "setup": "Valid backup bundle with a modified byte in a physical file.",
+      "action": "Execute verify_backup.",
+      "oracle": "Raises BackupCorruptedError.",
+      "failure_injection": "bit flip",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "integrity",
+        "tamper"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-007",
+      "tier": "fault",
+      "title": "Missing backup manifest raises BackupManifestMissingError",
+      "requirements": [
+        "REQ-BCK-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "manifest"
+      ],
+      "setup": "Backup directory without backup_manifest.json.",
+      "action": "Execute verify_backup or restore_authoritative.",
+      "oracle": "Raises BackupManifestMissingError.",
+      "failure_injection": "missing manifest",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-008",
+      "tier": "fault",
+      "title": "Stale generation conflict raises GenerationFencingConflictError",
+      "requirements": [
+        "REQ-BCK-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fencing",
+        "conflict"
+      ],
+      "setup": "Target environment at generation 5.",
+      "action": "Attempt to restore backup with generation 3 without override.",
+      "oracle": "Raises GenerationFencingConflictError.",
+      "failure_injection": "stale epoch",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fencing",
+        "safety"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-009",
+      "tier": "security",
+      "title": "Secret exclusion: credentials or tokens omitted or masked in backup",
+      "requirements": [
+        "REQ-BCK-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "secrets"
+      ],
+      "setup": "Configuration file or directory containing api_key or token.",
+      "action": "Create backup bundle.",
+      "oracle": "Manifest and backed-up files contain zero plaintext secrets; unmasked secrets raise SecretLeakageDetectedError if forced.",
+      "failure_injection": "plaintext secret",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "privacy"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-010",
+      "tier": "fault",
+      "title": "Atomic restore failure rollback: failure mid-restore leaves original state intact",
+      "requirements": [
+        "REQ-BCK-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "rollback"
+      ],
+      "setup": "Existing operational workspace.",
+      "action": "Inject failure during restoration unpacking.",
+      "oracle": "Target directory remains in original pristine state or is safely cleaned without partial corruption.",
+      "failure_injection": "io failure",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "atomicity"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-011",
+      "tier": "concurrency",
+      "title": "Concurrent backup creation during active CoreStore read/write without corruption",
+      "requirements": [
+        "REQ-BCK-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "CoreStore undergoing concurrent append_record writes.",
+      "action": "Create backup simultaneously.",
+      "oracle": "Backup completes with valid reopen proof; CoreStore records are not corrupted.",
+      "failure_injection": "concurrency",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency",
+        "isolation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: backup and recovery engine runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-BCK-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m2.backup.",
+      "oracle": "All backup/restore functions operate using only standard library modules.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-001",
+      "tier": "architecture",
+      "title": "Invariant 10: direct storage write attempt from MCP layer is blocked / all writes route through public ports",
+      "requirements": [
+        "REQ-MCP-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "invariant"
+      ],
+      "setup": "MCPServer instance with CoreStore port.",
+      "action": "Attempt to bypass public port or execute unmediated SQL/file mutation.",
+      "oracle": "Raises MCPDirectStorageAccessError or is structurally disallowed; CoreStore integrity preserved.",
+      "failure_injection": "direct storage write",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "isolation",
+        "invariant"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-002",
+      "tier": "protocol",
+      "title": "JSON-RPC 2.0 stdio message framing and initialize capability handshake",
+      "requirements": [
+        "REQ-MCP-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "protocol",
+        "lifecycle"
+      ],
+      "setup": "MCPServer instance with stdio streams.",
+      "action": "Send initialize request with client capabilities.",
+      "oracle": "Returns JSON-RPC 2.0 result with server capabilities (tools, resources, prompts) and serverInfo.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "protocol",
+        "framing",
+        "stdio"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-003",
+      "tier": "tools",
+      "title": "tools/list returns canonical schemas and tools/call validates parameters",
+      "requirements": [
+        "REQ-MCP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "tools",
+        "validation"
+      ],
+      "setup": "Active MCPServer session.",
+      "action": "Invoke tools/list followed by invalid tools/call.",
+      "oracle": "tools/list yields registered tools with JSON schemas; invalid call returns MCPInvalidParamsError (-32602).",
+      "failure_injection": "invalid params",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "tools",
+        "schema"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-004",
+      "tier": "tools",
+      "title": "tools/call executes peerhub_append_record and returns valid offset via CoreStore port",
+      "requirements": [
+        "REQ-MCP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "tools",
+        "execution"
+      ],
+      "setup": "Active MCPServer session with operational CoreStore.",
+      "action": "Call peerhub_append_record with stream, record_type, and payload.",
+      "oracle": "Record is committed authoritatively and offset is returned in JSON-RPC tool result.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "tools",
+        "core_port",
+        "execution"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-005",
+      "tier": "resources",
+      "title": "resources/list and resources/read safely expose peerhub:// URIs",
+      "requirements": [
+        "REQ-MCP-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "resources"
+      ],
+      "setup": "CoreStore with existing stream records and artifacts.",
+      "action": "Invoke resources/list and resources/read for peerhub://stream/<name>.",
+      "oracle": "Returns serialized records without exposing raw OS filesystem paths.",
+      "failure_injection": "path traversal",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "resources",
+        "security"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-006",
+      "tier": "prompts",
+      "title": "prompts/list and prompts/get render parameterized system prompt templates",
+      "requirements": [
+        "REQ-MCP-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "prompts"
+      ],
+      "setup": "Active MCPServer session.",
+      "action": "Invoke prompts/list and prompts/get with argument parameters.",
+      "oracle": "Returns rendered prompt messages containing agent instructions and parameter interpolation.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "prompts",
+        "templating"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-007",
+      "tier": "session",
+      "title": "Session handle isolation rejects invalid or unauthenticated session tokens",
+      "requirements": [
+        "REQ-MCP-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "session",
+        "security"
+      ],
+      "setup": "MCPServer instance.",
+      "action": "Attempt sensitive tool call with unauthenticated or revoked session_id.",
+      "oracle": "Returns MCPSessionInvalidError; unauthorized mutation blocked.",
+      "failure_injection": "invalid session",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "session",
+        "auth"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-008",
+      "tier": "fault",
+      "title": "Malformed JSON-RPC payload returns ParseError (-32700) without crashing stdio loop",
+      "requirements": [
+        "REQ-MCP-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "protocol"
+      ],
+      "setup": "Active MCPServer stdio handler.",
+      "action": "Feed invalid JSON text into stream.",
+      "oracle": "Emits standard -32700 ParseError response; subsequent valid requests succeed normally.",
+      "failure_injection": "malformed json",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "robustness"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-009",
+      "tier": "fault",
+      "title": "Tool execution exception returns JSON-RPC error response and preserves session",
+      "requirements": [
+        "REQ-MCP-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "isolation"
+      ],
+      "setup": "Active MCPServer session.",
+      "action": "Trigger tool execution error (e.g. non-existent stream slice error).",
+      "oracle": "Server responds with error message in tool result or JSON-RPC error, session remains active.",
+      "failure_injection": "tool exception",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "isolation"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-010",
+      "tier": "security",
+      "title": "Secret masking in MCP tool outputs and serialized representations",
+      "requirements": [
+        "REQ-MCP-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "secrets"
+      ],
+      "setup": "Record or payload containing api_key or secret tokens.",
+      "action": "Query stream or tool result via MCP.",
+      "oracle": "Secret keys and token values are masked in response output.",
+      "failure_injection": "secret leak",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "privacy"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-011",
+      "tier": "lifecycle",
+      "title": "Clean extension disablement: disabling MCP preserves storage and frees server bindings",
+      "requirements": [
+        "REQ-MCP-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle"
+      ],
+      "setup": "MCPServer running alongside ExtensionHost.",
+      "action": "Shutdown or disable MCP extension.",
+      "oracle": "Sessions closed, resources freed, CoreStore remains completely functional.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "independence"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MCP-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: MCP implementation runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-MCP-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal Python runtime.",
+      "action": "Import peerhub.m2.mcp.",
+      "oracle": "Module imports only standard library packages and internal public peerhub ports.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-025",
+      "tier": "integration",
+      "title": "Boot isolates broken manifest discovery",
+      "requirements": [
+        "REQ-EXT-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle"
+      ],
+      "setup": "Two valid extension directories and one malformed manifest.",
+      "action": "Invoke boot.",
+      "oracle": "Both valid IDs are discovered; malformed directory is reported; valid extensions remain DISCOVERED.",
+      "failure_injection": "malformed JSON",
+      "evidence": "tests/continuity/test_host_boot_and_dependencies.py::test_boot_discovers_every_manifest_and_isolates_a_broken_one",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "validation"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-026",
+      "tier": "integration",
+      "title": "Dependency syntax and identical version pins",
+      "requirements": [
+        "REQ-EXT-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "validation"
+      ],
+      "setup": "Enabled dependency with pinned and unpinned dependents.",
+      "action": "Validate syntax and enable dependents against matching and different registered versions.",
+      "oracle": "Unpinned accepts any enabled registered version; exact pin requires identical string; malformed specifications reject.",
+      "failure_injection": "version mismatch and malformed dependency",
+      "evidence": "tests/continuity/test_host_boot_and_dependencies.py::test_exact_version_pin_is_enforced_and_unpinned_accepts_any; test_exact_pin_matches_only_the_identical_version_string; test_dependency_syntax_is_exact_or_unpinned_only",
+      "live_provider": false,
+      "dimensions": [
+        "validation",
+        "lifecycle"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-027",
+      "tier": "integration",
+      "title": "Boot preserves valid metadata and cascades dependency failures",
+      "requirements": [
+        "REQ-EXT-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "recovery"
+      ],
+      "setup": "Previously enabled extensions followed by restart, disabled dependency, missing entrypoint, or unreadable manifest.",
+      "action": "Boot a fresh Host.",
+      "oracle": "Valid ENABLED metadata survives; unavailable manifest/dependency/entrypoint fails closed through the whole chain regardless of sorting.",
+      "failure_injection": "lost dependency, entrypoint, or manifest",
+      "evidence": "tests/continuity/test_host_boot_and_dependencies.py::test_boot_after_restart_restores_manifests_and_keeps_enabled_state; test_boot_fails_closed_for_an_enabled_extension_whose_dependency_went_away; test_boot_cascades_a_dependency_failure_even_when_the_dependent_sorts_first; test_boot_fails_an_enabled_extension_whose_manifest_became_unreadable",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "recovery"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-028",
+      "tier": "integration",
+      "title": "Missing entrypoint rejects newly discovered enablement",
+      "requirements": [
+        "REQ-EXT-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle"
+      ],
+      "setup": "Valid discovered manifest with entrypoint removed.",
+      "action": "Enable the extension.",
+      "oracle": "ExtensionHookError; FAILED state; no loaded module.",
+      "failure_injection": "missing entrypoint",
+      "evidence": "tests/continuity/test_host_boot_and_dependencies.py::test_a_missing_entrypoint_fails_enablement_instead_of_leaving_metadata_enabled",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EXT-029",
+      "tier": "integration",
+      "title": "Changed disk version does not replace registered identity",
+      "requirements": [
+        "REQ-EXT-009"
+      ],
+      "priority": "P0",
+      "markers": [
+        "validation"
+      ],
+      "setup": "Register version 1 then change manifest to version 2.",
+      "action": "Discover and boot with a fresh Host.",
+      "oracle": "RegistrationConflictError is raised/reported.",
+      "failure_injection": "changed version",
+      "evidence": "tests/continuity/test_host_boot_and_dependencies.py::test_a_changed_manifest_version_is_not_adopted_silently",
+      "live_provider": false,
+      "dimensions": [
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-037",
+      "tier": "unit",
+      "title": "Stream byte bound rejects oversize without leftover staging",
+      "requirements": [
+        "REQ-ART-011"
+      ],
+      "priority": "P0",
+      "markers": [
+        "bounds"
+      ],
+      "setup": "Streams at and above a supplied byte limit.",
+      "action": "Stage with max_size and test a negative limit.",
+      "oracle": "Exact limit succeeds; oversize and negative limit raise ValueError; failed stage leaves no temporary file.",
+      "failure_injection": "oversize input",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_stage_stream_max_size_rejects_oversize_and_leaves_no_staging",
+      "live_provider": false,
+      "dimensions": [
+        "bounds"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ART-038",
+      "tier": "unit",
+      "title": "Duplicate commit verifies without read_bytes",
+      "requirements": [
+        "REQ-ART-011"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integrity"
+      ],
+      "setup": "Committed blob with read_bytes patched to fail.",
+      "action": "Commit identical staged bytes.",
+      "oracle": "Existing digest is returned without calling read_bytes.",
+      "failure_injection": "full-buffer read forbidden",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_duplicate_commit_verifies_existing_blob_without_loading_it",
+      "live_provider": false,
+      "dimensions": [
+        "integrity"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-039",
+      "tier": "unit",
+      "title": "GC grace starts at commit and renews on deduplication",
+      "requirements": [
+        "REQ-ART-011"
+      ],
+      "priority": "P0",
+      "markers": [
+        "durability"
+      ],
+      "setup": "Fresh and old blobs, old staging, and an old deduplicated blob.",
+      "action": "Commit or deduplicate, then run orphan cleanup with grace.",
+      "oracle": "Fresh commits and renewed blobs survive; old orphan is removed; default zero grace removes remaining orphan; negative grace rejects.",
+      "failure_injection": "old modification times",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_cleanup_orphans_grace_period_keeps_fresh_blobs; test_gc_grace_is_measured_from_commit_time_not_staging_time; test_re_referencing_an_old_unreferenced_blob_renews_its_lease",
+      "live_provider": false,
+      "dimensions": [
+        "durability",
+        "bounds"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ART-040",
+      "tier": "unit",
+      "title": "Verified export publishes valid content only",
+      "requirements": [
+        "REQ-ART-011"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integrity"
+      ],
+      "setup": "Multichunk blob then tampered committed content.",
+      "action": "Export valid, tampered, and missing blobs.",
+      "oracle": "Valid export matches bytes/count; tampering leaves no destination or temporary export; missing blob raises ArtifactNotFoundError.",
+      "failure_injection": "tampered blob",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_export_verified_streams_a_blob_and_never_publishes_a_tampered_one",
+      "live_provider": false,
+      "dimensions": [
+        "integrity"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "ART-041",
+      "tier": "unit",
+      "title": "Commit requests shard and new-root-entry sync",
+      "requirements": [
+        "REQ-ART-011"
+      ],
+      "priority": "P0",
+      "markers": [
+        "durability"
+      ],
+      "setup": "Spy on _fsync_dir for new and existing shard commits.",
+      "action": "Commit two blobs in the same shard.",
+      "oracle": "New shard requests shard then root sync; existing shard requests shard sync only. Test proves calls, not physical crash durability.",
+      "failure_injection": "none",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_commit_fsyncs_the_shard_directory_on_posix; test_a_new_shard_syncs_its_parent_and_an_existing_shard_does_not",
+      "live_provider": false,
+      "dimensions": [
+        "durability"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-013",
+      "tier": "concurrency",
+      "title": "Work CAS repairs stale views and rejects losing changes",
+      "requirements": [
+        "REQ-WRK-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Independent Work projections over one authoritative stream.",
+      "action": "Use stale revisions and race legal transitions.",
+      "oracle": "Stale cache repairs; losing caller gets WorkRevisionConflictError; replay agrees with exactly one winner.",
+      "failure_injection": "read-to-append race",
+      "evidence": "tests/continuity/test_work_authoritative_cas.py::test_a_stale_projection_is_repaired_before_the_cas_decision; test_a_change_that_lost_the_race_is_not_acknowledged; test_concurrent_transitions_from_independent_views_have_exactly_one_winner",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-014",
+      "tier": "fault",
+      "title": "Work recovers durable Records with missing or stale projections",
+      "requirements": [
+        "REQ-WRK-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "recovery"
+      ],
+      "setup": "Projection save fails after creation or transition append.",
+      "action": "Restore saving, mutate, or retry identical/conflicting creation.",
+      "oracle": "Record-derived state permits continuation; identical missing-row revision-1 creation repairs without another Record; conflicting content rejects.",
+      "failure_injection": "projection-save exception",
+      "evidence": "tests/continuity/test_work_authoritative_cas.py::test_a_crash_after_the_creation_record_does_not_wedge_the_new_work_item; test_recreating_after_a_creation_crash_is_idempotent_and_different_content_conflicts; test_a_crash_between_append_and_projection_save_does_not_wedge_the_work_item",
+      "live_provider": false,
+      "dimensions": [
+        "recovery"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "WRK-015",
+      "tier": "fault",
+      "title": "Failed Work rebuild preserves existing projection",
+      "requirements": [
+        "REQ-WRK-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "atomicity"
+      ],
+      "setup": "Existing work item and exploding record source or replacement writer.",
+      "action": "Rebuild with injected failure.",
+      "oracle": "Existing item remains after record-source failure and replacement transaction rollback.",
+      "failure_injection": "record-source and write exception",
+      "evidence": "tests/continuity/test_projection_atomic_rebuild.py::test_work_rebuild_failing_record_source_keeps_existing_projection; test_work_rebuild_failing_write_rolls_back_the_delete",
+      "live_provider": false,
+      "dimensions": [
+        "atomicity"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-015",
+      "tier": "concurrency",
+      "title": "Skill and capability CAS uses authoritative Records",
+      "requirements": [
+        "REQ-SKL-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "concurrency"
+      ],
+      "setup": "Independent skill/catalog views over one stream.",
+      "action": "Mutate stale views and race skill transitions/capability updates.",
+      "oracle": "Caches repair; losing changes reject; concurrent capability updates have one winner.",
+      "failure_injection": "stale cache and mutation race",
+      "evidence": "tests/continuity/test_skill_catalog_authoritative_cas.py::test_a_stale_skill_projection_is_repaired_before_the_cas_decision; test_a_skill_change_that_lost_the_race_is_not_acknowledged; test_a_stale_capability_projection_is_repaired_and_a_lost_race_is_not_acknowledged; test_concurrent_capability_updates_have_exactly_one_winner",
+      "live_provider": false,
+      "dimensions": [
+        "concurrency"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-016",
+      "tier": "fault",
+      "title": "Skill/catalog creation and mutation save failures recover",
+      "requirements": [
+        "REQ-SKL-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "recovery"
+      ],
+      "setup": "Durable registration/declaration or transition with projection save failing.",
+      "action": "Restore saving, transition/update, and retry registration or conflicting declaration.",
+      "oracle": "Missing rows recover from Records; skill registration is not duplicated; conflicting capability declaration rejects; stale transition projection resumes.",
+      "failure_injection": "projection-save exception",
+      "evidence": "tests/continuity/test_skill_catalog_authoritative_cas.py::test_a_crash_after_the_registration_record_does_not_wedge_skill_or_capability; test_a_crash_between_skill_append_and_projection_save_does_not_wedge_the_skill",
+      "live_provider": false,
+      "dimensions": [
+        "recovery"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-017",
+      "tier": "fault",
+      "title": "Record-only skill/catalog rebuild preserves authority and failed-source state",
+      "requirements": [
+        "REQ-SKL-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "atomicity"
+      ],
+      "setup": "Recorded skill/capability state, changed skill files, and an exploding record source.",
+      "action": "Rebuild without skill_roots and verify integrity.",
+      "oracle": "Recorded digest survives; drift raises SkillTamperedError; failed record source preserves existing capability.",
+      "failure_injection": "disk drift and record-source exception",
+      "evidence": "tests/continuity/test_skill_catalog.py::test_skl_rebuild_never_adopts_disk_content_and_drift_is_detected; test_skl_014_wipe_sqlite_table_rebuild_full_state; tests/continuity/test_projection_atomic_rebuild.py::test_skill_rebuild_failing_record_source_keeps_existing_projection",
+      "live_provider": false,
+      "dimensions": [
+        "atomicity",
+        "recovery"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-018",
+      "tier": "unit",
+      "title": "Tree digest frames boundaries and rejects changed streamed size",
+      "requirements": [
+        "REQ-SKL-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integrity"
+      ],
+      "setup": "Trees colliding under old NUL framing and a file grown during hashing.",
+      "action": "Compute directory digests.",
+      "oracle": "Distinct trees differ; stable hashing is deterministic; streamed-size change raises SecurityBoundaryError.",
+      "failure_injection": "boundary-like bytes and concurrent growth",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_skill_tree_digest_framing_has_no_boundary_collisions; test_a_skill_file_that_changes_while_being_hashed_is_rejected_not_framed_wrongly",
+      "live_provider": false,
+      "dimensions": [
+        "integrity"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SKL-019",
+      "tier": "unit",
+      "title": "Fallback parses tested inline lists consistently",
+      "requirements": [
+        "REQ-SKL-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "validation"
+      ],
+      "setup": "Frontmatter with plain/quoted inline list entries and empty list.",
+      "action": "Parse normally and with yaml import unavailable.",
+      "oracle": "Both parses equal the explicit expected dictionary.",
+      "failure_injection": "yaml ImportError",
+      "evidence": "tests/continuity/test_art_gc_bounds.py::test_skill_frontmatter_fallback_parses_inline_lists_like_pyyaml",
+      "live_provider": false,
+      "dimensions": [
+        "validation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-013",
+      "tier": "integration",
+      "title": "Restore boundary includes extension databases",
+      "requirements": [
+        "REQ-BCK-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "recovery"
+      ],
+      "setup": "Managed target with core and derived databases; optional active extension writer.",
+      "action": "Restore over idle and busy targets.",
+      "oracle": "Idle restore discards derived databases from target and retains them in previous directory; busy extension writer rejects before directory swap; foreign files reject.",
+      "failure_injection": "active extension transaction",
+      "evidence": "tests/continuity/test_restore_extension_dbs.py::test_restore_succeeds_over_a_workspace_with_derived_databases_and_discards_them; test_restore_refuses_while_any_extension_database_has_an_active_writer; test_foreign_files_still_make_the_target_unmanaged",
+      "live_provider": false,
+      "dimensions": [
+        "recovery",
+        "concurrency"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-014",
+      "tier": "fault",
+      "title": "Directory recovery restores absent target and preserves completed restore",
+      "requirements": [
+        "REQ-BCK-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "recovery"
+      ],
+      "setup": "Crash between renames or stale intent marker after completed swap.",
+      "action": "Recover interrupted restore.",
+      "oracle": "Absent target recovers every previous database; present restored target is retained and stale marker removed.",
+      "failure_injection": "os._exit between renames and stale marker",
+      "evidence": "tests/continuity/test_restore_extension_dbs.py::test_hard_crash_between_renames_recovers_every_database_of_the_previous_workspace; test_a_stale_intent_marker_after_a_completed_swap_never_reverts_the_restored_workspace",
+      "live_provider": false,
+      "dimensions": [
+        "recovery"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "BCK-015",
+      "tier": "integration",
+      "title": "Derived rebuild accepts supplied projection and reads all pages",
+      "requirements": [
+        "REQ-BCK-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "rebuild"
+      ],
+      "setup": "105 authoritative creation Records and caller-constructed WorkProjection.",
+      "action": "Call rebuild_derived_projections with page_size=10.",
+      "oracle": "All 105 items rebuild; read cursors cover every page; supplied projection port is used.",
+      "failure_injection": "none",
+      "evidence": "tests/continuity/test_backup_safety.py::test_work_rebuild_reads_all_pages_not_only_first_slice; tests/continuity/test_backup_recovery.py::test_bck_003_full_projection_rebuild_after_disaster",
+      "live_provider": false,
+      "dimensions": [
+        "rebuild"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-013",
+      "tier": "unit",
+      "title": "Evaluation rejects forged source digest or count",
+      "requirements": [
+        "REQ-EVL-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integrity"
+      ],
+      "setup": "Trace with changed content and copied digest; dataset with forged digest/count.",
+      "action": "Run evaluation.",
+      "oracle": "EvalSourceMismatchError before a report is returned.",
+      "failure_injection": "forged source metadata",
+      "evidence": "tests/continuity/test_eval.py::test_run_eval_rejects_a_trace_whose_digest_does_not_match_its_content; test_run_eval_rejects_a_dataset_whose_digest_or_count_is_made_up",
+      "live_provider": false,
+      "dimensions": [
+        "integrity"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-014",
+      "tier": "integration",
+      "title": "Report binds trace digest and optionally verifies dataset artifact",
+      "requirements": [
+        "REQ-EVL-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "provenance"
+      ],
+      "setup": "Registered dataset, trace, and a store; separately an unregistered dataset.",
+      "action": "Run evaluation and verify supplied report sources.",
+      "oracle": "target_digest equals trace digest; valid sources verify; same trace ID with different content rejects; missing dataset artifact rejects when store is supplied.",
+      "failure_injection": "source substitution and absent artifact",
+      "evidence": "tests/continuity/test_eval.py::test_report_names_the_trace_digest_and_verify_report_sources_checks_it; test_dataset_must_exist_in_the_artifact_store_when_a_store_is_given",
+      "live_provider": false,
+      "dimensions": [
+        "integrity",
+        "provenance"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "EVL-015",
+      "tier": "unit",
+      "title": "Evaluator mutations reject without changing caller sources",
+      "requirements": [
+        "REQ-EVL-008"
+      ],
+      "priority": "P0",
+      "markers": [
+        "isolation"
+      ],
+      "setup": "Evaluators mutate nested trace attributes or dataset expectations.",
+      "action": "Run evaluation.",
+      "oracle": "Post-execution verification raises EvalSourceMismatchError; caller's nested source content remains unchanged.",
+      "failure_injection": "evaluator input mutation",
+      "evidence": "tests/continuity/test_eval.py::test_an_evaluator_that_mutates_its_inputs_cannot_produce_a_report_for_other_content",
+      "live_provider": false,
+      "dimensions": [
+        "integrity",
+        "isolation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    }
+  ]
+}

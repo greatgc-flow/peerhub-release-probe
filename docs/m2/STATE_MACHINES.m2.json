@@ -1,0 +1,661 @@
+{
+  "schema_version": 1,
+  "entities": {
+    "Extension": {
+      "states": [
+        "DISCOVERED",
+        "VALIDATED",
+        "ENABLED",
+        "DISABLED",
+        "FAILED",
+        "MIGRATING"
+      ],
+      "transitions": [
+        {
+          "from": "DISCOVERED",
+          "to": "VALIDATED",
+          "allowed": true,
+          "tests": [
+            "EXT-007"
+          ]
+        },
+        {
+          "from": "DISCOVERED",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "EXT-026",
+            "EXT-028"
+          ]
+        },
+        {
+          "from": "VALIDATED",
+          "to": "ENABLED",
+          "allowed": true,
+          "tests": [
+            "GAP-EXT-TRANS-01"
+          ]
+        },
+        {
+          "from": "ENABLED",
+          "to": "DISABLED",
+          "allowed": true,
+          "tests": [
+            "EXT-004"
+          ]
+        },
+        {
+          "from": "DISABLED",
+          "to": "ENABLED",
+          "allowed": true,
+          "tests": [
+            "GAP-EXT-TRANS-02"
+          ]
+        },
+        {
+          "from": "ENABLED",
+          "to": "MIGRATING",
+          "allowed": true,
+          "tests": [
+            "EXT-020"
+          ]
+        },
+        {
+          "from": "MIGRATING",
+          "to": "ENABLED",
+          "allowed": true,
+          "tests": [
+            "EXT-020"
+          ]
+        },
+        {
+          "from": "MIGRATING",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "EXT-008"
+          ]
+        },
+        {
+          "from": "ENABLED",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "EXT-013",
+            "EXT-027"
+          ]
+        },
+        {
+          "from": "ENABLED",
+          "to": "VALIDATED",
+          "allowed": false,
+          "tests": [
+            "EXT-010"
+          ]
+        },
+        {
+          "from": "FAILED",
+          "to": "ENABLED",
+          "allowed": false,
+          "tests": [
+            "EXT-011"
+          ]
+        },
+        {
+          "from": "VALIDATED",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": []
+        }
+      ],
+      "gaps": [
+        "GAP-EXT-TRANS-01: VALIDATED -> ENABLED: Needs test coverage for nominal enablement after valid discovery.",
+        "GAP-EXT-TRANS-02: DISABLED -> ENABLED: Needs test coverage for re-enabling a previously disabled extension.",
+        "VALIDATED -> FAILED is implemented; the reviewed closure tests do not explicitly establish this source-state case."
+      ]
+    },
+    "Artifact": {
+      "states": [
+        "STAGED",
+        "DIGESTED",
+        "VERIFIED",
+        "COMMITTED",
+        "REFERENCED",
+        "TAMPERED",
+        "ORPHANED"
+      ],
+      "transitions": [
+        {
+          "from": "STAGED",
+          "to": "DIGESTED",
+          "allowed": true,
+          "tests": [
+            "ART-020"
+          ]
+        },
+        {
+          "from": "DIGESTED",
+          "to": "VERIFIED",
+          "allowed": true,
+          "tests": [
+            "ART-021"
+          ]
+        },
+        {
+          "from": "VERIFIED",
+          "to": "COMMITTED",
+          "allowed": true,
+          "tests": [
+            "ART-022"
+          ]
+        },
+        {
+          "from": "COMMITTED",
+          "to": "REFERENCED",
+          "allowed": true,
+          "tests": [
+            "ART-029"
+          ]
+        },
+        {
+          "from": "COMMITTED",
+          "to": "TAMPERED",
+          "allowed": true,
+          "tests": [
+            "ART-009",
+            "ART-010"
+          ]
+        },
+        {
+          "from": "COMMITTED",
+          "to": "ORPHANED",
+          "allowed": true,
+          "tests": [
+            "ART-028"
+          ]
+        },
+        {
+          "from": "STAGED",
+          "to": "COMMITTED",
+          "allowed": true,
+          "tests": [
+            "ART-038",
+            "ART-041"
+          ]
+        },
+        {
+          "from": "TAMPERED",
+          "to": "VERIFIED",
+          "allowed": false,
+          "tests": [
+            "GAP-ART-TRANS-02"
+          ]
+        }
+      ],
+      "gaps": [
+        "GAP-ART-TRANS-02: TAMPERED -> VERIFIED (Forbidden): Needs test proving a tampered file cannot be re-verified without re-staging."
+      ]
+    },
+    "Work": {
+      "states": [
+        "OPEN",
+        "ACTIVE",
+        "PAUSED",
+        "BLOCKED",
+        "DONE",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "transitions": [
+        {
+          "from": "OPEN",
+          "to": "ACTIVE",
+          "allowed": true,
+          "tests": [
+            "WRK-003",
+            "WRK-014"
+          ]
+        },
+        {
+          "from": "OPEN",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "WRK-004"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "PAUSED",
+          "allowed": true,
+          "tests": [
+            "WRK-003"
+          ]
+        },
+        {
+          "from": "PAUSED",
+          "to": "ACTIVE",
+          "allowed": true,
+          "tests": [
+            "WRK-003"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "BLOCKED",
+          "allowed": true,
+          "tests": [
+            "WRK-003"
+          ]
+        },
+        {
+          "from": "BLOCKED",
+          "to": "ACTIVE",
+          "allowed": true,
+          "tests": [
+            "WRK-003"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "DONE",
+          "allowed": true,
+          "tests": [
+            "WRK-003"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "WRK-003"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "WRK-004"
+          ]
+        },
+        {
+          "from": "PAUSED",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "WRK-004"
+          ]
+        },
+        {
+          "from": "BLOCKED",
+          "to": "CANCELLED",
+          "allowed": true,
+          "tests": [
+            "WRK-004"
+          ]
+        },
+        {
+          "from": "DONE",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "WRK-006"
+          ]
+        },
+        {
+          "from": "FAILED",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "WRK-006"
+          ]
+        },
+        {
+          "from": "CANCELLED",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "WRK-006"
+          ]
+        },
+        {
+          "from": "OPEN",
+          "to": "DONE",
+          "allowed": false,
+          "tests": [
+            "WRK-006"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "Skill": {
+      "states": [
+        "DISCOVERED",
+        "VALIDATED",
+        "ACTIVE",
+        "SUSPENDED",
+        "RETIRED"
+      ],
+      "transitions": [
+        {
+          "from": "DISCOVERED",
+          "to": "VALIDATED",
+          "allowed": true,
+          "tests": [
+            "SKL-001",
+            "SKL-016"
+          ]
+        },
+        {
+          "from": "VALIDATED",
+          "to": "ACTIVE",
+          "allowed": true,
+          "tests": [
+            "SKL-002"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "SUSPENDED",
+          "allowed": true,
+          "tests": [
+            "SKL-003",
+            "SKL-015"
+          ]
+        },
+        {
+          "from": "SUSPENDED",
+          "to": "ACTIVE",
+          "allowed": true,
+          "tests": [
+            "SKL-004"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "RETIRED",
+          "allowed": true,
+          "tests": [
+            "SKL-005"
+          ]
+        },
+        {
+          "from": "SUSPENDED",
+          "to": "RETIRED",
+          "allowed": true,
+          "tests": [
+            "SKL-005"
+          ]
+        },
+        {
+          "from": "DISCOVERED",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "SKL-006"
+          ]
+        },
+        {
+          "from": "RETIRED",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "SKL-006"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "EvalRun": {
+      "states": [
+        "SOURCE_CHECK",
+        "EVALUATOR_EXECUTION",
+        "SNAPSHOT_CHECK",
+        "REPORT_SEALED",
+        "REJECTED"
+      ],
+      "transitions": [
+        {
+          "from": "SOURCE_CHECK",
+          "to": "EVALUATOR_EXECUTION",
+          "allowed": true,
+          "tests": [
+            "EVL-014"
+          ]
+        },
+        {
+          "from": "SOURCE_CHECK",
+          "to": "REJECTED",
+          "allowed": true,
+          "tests": [
+            "EVL-013",
+            "EVL-014"
+          ]
+        },
+        {
+          "from": "EVALUATOR_EXECUTION",
+          "to": "SNAPSHOT_CHECK",
+          "allowed": true,
+          "tests": [
+            "EVL-015"
+          ]
+        },
+        {
+          "from": "SNAPSHOT_CHECK",
+          "to": "REJECTED",
+          "allowed": true,
+          "tests": [
+            "EVL-015"
+          ]
+        },
+        {
+          "from": "SNAPSHOT_CHECK",
+          "to": "REPORT_SEALED",
+          "allowed": true,
+          "tests": [
+            "EVL-014"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "Backup": {
+      "states": [
+        "STAGING",
+        "INTEGRITY_CHECK",
+        "MANIFEST_SEALED",
+        "READY",
+        "FAILED"
+      ],
+      "transitions": [
+        {
+          "from": "STAGING",
+          "to": "INTEGRITY_CHECK",
+          "allowed": true,
+          "tests": [
+            "BCK-001"
+          ]
+        },
+        {
+          "from": "INTEGRITY_CHECK",
+          "to": "MANIFEST_SEALED",
+          "allowed": true,
+          "tests": [
+            "BCK-001"
+          ]
+        },
+        {
+          "from": "MANIFEST_SEALED",
+          "to": "READY",
+          "allowed": true,
+          "tests": [
+            "BCK-001"
+          ]
+        },
+        {
+          "from": "INTEGRITY_CHECK",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "BCK-006"
+          ]
+        },
+        {
+          "from": "MANIFEST_SEALED",
+          "to": "FAILED",
+          "allowed": true,
+          "tests": [
+            "BCK-006"
+          ]
+        },
+        {
+          "from": "READY",
+          "to": "STAGING",
+          "allowed": false,
+          "tests": [
+            "BCK-005"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "Restore": {
+      "states": [
+        "VERIFY_MANIFEST",
+        "STAGE_AND_VERIFY",
+        "CHECK_WORKSPACE_DATABASES",
+        "MOVE_PREVIOUS_WORKSPACE",
+        "PUBLISH_RESTORED_WORKSPACE",
+        "PREVIOUS_WORKSPACE_RECOVERED",
+        "ABORTED"
+      ],
+      "transitions": [
+        {
+          "from": "VERIFY_MANIFEST",
+          "to": "STAGE_AND_VERIFY",
+          "allowed": true,
+          "tests": [
+            "BCK-002"
+          ]
+        },
+        {
+          "from": "STAGE_AND_VERIFY",
+          "to": "CHECK_WORKSPACE_DATABASES",
+          "allowed": true,
+          "tests": [
+            "BCK-013"
+          ]
+        },
+        {
+          "from": "CHECK_WORKSPACE_DATABASES",
+          "to": "ABORTED",
+          "allowed": true,
+          "tests": [
+            "BCK-013"
+          ]
+        },
+        {
+          "from": "CHECK_WORKSPACE_DATABASES",
+          "to": "MOVE_PREVIOUS_WORKSPACE",
+          "allowed": true,
+          "tests": [
+            "BCK-013"
+          ]
+        },
+        {
+          "from": "MOVE_PREVIOUS_WORKSPACE",
+          "to": "PUBLISH_RESTORED_WORKSPACE",
+          "allowed": true,
+          "tests": [
+            "BCK-013"
+          ]
+        },
+        {
+          "from": "MOVE_PREVIOUS_WORKSPACE",
+          "to": "PREVIOUS_WORKSPACE_RECOVERED",
+          "allowed": true,
+          "tests": [
+            "BCK-014"
+          ]
+        },
+        {
+          "from": "PUBLISH_RESTORED_WORKSPACE",
+          "to": "PUBLISH_RESTORED_WORKSPACE",
+          "allowed": true,
+          "tests": [
+            "BCK-014"
+          ]
+        }
+      ],
+      "gaps": []
+    },
+    "MCPSession": {
+      "states": [
+        "UNINITIALIZED",
+        "INITIALIZING",
+        "ACTIVE",
+        "REVOKED",
+        "CLOSED"
+      ],
+      "initial": "UNINITIALIZED",
+      "terminal": [
+        "REVOKED",
+        "CLOSED"
+      ],
+      "transitions": [
+        {
+          "from": "UNINITIALIZED",
+          "to": "INITIALIZING",
+          "allowed": true,
+          "tests": [
+            "MCP-002"
+          ]
+        },
+        {
+          "from": "INITIALIZING",
+          "to": "ACTIVE",
+          "allowed": true,
+          "tests": [
+            "MCP-002"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "REVOKED",
+          "allowed": true,
+          "tests": [
+            "MCP-007"
+          ]
+        },
+        {
+          "from": "ACTIVE",
+          "to": "CLOSED",
+          "allowed": true,
+          "tests": [
+            "MCP-011"
+          ]
+        },
+        {
+          "from": "UNINITIALIZED",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "MCP-007"
+          ]
+        },
+        {
+          "from": "REVOKED",
+          "to": "ACTIVE",
+          "allowed": false,
+          "tests": [
+            "MCP-007"
+          ]
+        }
+      ],
+      "gaps": []
+    }
+  }
+}

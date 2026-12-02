@@ -1,0 +1,241 @@
+"""Stage 1 native session identities, argv, binding and static adapter capability."""
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from peerhub.extensions.adapters import CliRuntimeTarget, cli_runtime, common
+from peerhub.extensions.adapters.process import ProcessResult
+from peerhub.extensions.adapters.registry import SPECS
+from peerhub.extensions.adapters.ag import AgSpec
+from peerhub.extensions.adapters.cc import HEADLESS_NOTE, CcSpec
+from peerhub.extensions.adapters.cx import CxSpec
+from peerhub.extensions.runtime_contract import RuntimeTargetError
+
+pytestmark = [pytest.mark.unit, pytest.mark.platform_sensitive]
+
+CC = '{"type":"result","subtype":"success","is_error":false,"result":"OK","session_id":"opaque.A_1:-"}\n'
+CX = ('{"type":"thread.started","thread_id":"opaque.A_1:-"}\n'
+      '{"type":"item.completed","item":{"type":"agent_message","text":"OK"}}\n'
+      '{"type":"turn.completed","usage":{"input_tokens":200,"cached_input_tokens":150,"output_tokens":10}}\n')
+
+AG = '{"response":"OK","conversation_id":"opaque.A_1:-","usage":{"input_tokens":200,"cache_read_tokens":150,"output_tokens":10}}'
+
+
+@pytest.mark.parametrize("kind,stdout,expected", [
+    ("cc", CC, "opaque.A_1:-"),
+    ("cx", CX, "opaque.A_1:-"),
+    ("cc", CC + CC, "opaque.A_1:-"),
+    ("cc", '{"type":"system","session_id":"opaque.A_1:-"}\n' + CC, "opaque.A_1:-"),
+    ("cc", '{"type":"system","session_id":"other"}\n' + CC, None),
+    ("cx", CX + '{"type":"turn.completed","thread_id":"other"}', None),
+    ("cx", CX + CX, "opaque.A_1:-"),
+    ("cc", CC + '{"type":"result","is_error":false,"result":"OK","session_id":"other"}', None),
+    ("cx", CX + '{"type":"thread.started","thread_id":"other"}', None),
+    ("cc", '{"type":"result","is_error":false,"result":"OK"}', None),
+    ("cx", '{"type":"thread.started"}', None),
+    ("cc", '{"type":"system","session_id":"ignored"}', None),
+    ("cx", '{"type":"turn.completed","thread_id":"ignored"}', None),
+    ("cc", '{"type":"result","is_error":true,"session_id":"failed"}', None),
+    ("cc", '{"type":"result","is_error":false,"subtype":"error","session_id":"failed"}', None),
+    ("cc", '{"type":"result","session_id":"missing-success"}', None),
+    ("cc", CC + '{"type":"result","is_error":false,"result":"OK"}', None),
+    ("cc", CC + '{"type":"result","is_error":true,"session_id":"opaque.A_1:-"}', "opaque.A_1:-"),
+    ("cc", CC + '{"type":"result","is_error":true,"session_id":"different"}', None),
+    ("ag", AG, "opaque.A_1:-"),
+    ("ag", '{"response":"OK","session_id":"ignored"}', None),
+    ("ag", '{"response":"OK","conversation_id":', None),
+    ("ag", '[{"conversation_id":"ignored"}]', None),
+    ("ag", 'prefix ' + AG, None),
+    ("ag", AG + AG, None),
+])
+def test_literal_session_id_events(kind, stdout, expected):
+    assert SPECS[kind].parse_session_id(stdout) == expected
+
+
+@pytest.mark.parametrize("kind,sample", [("cc", CC), ("cx", CX), ("ag", AG)])
+@pytest.mark.parametrize("bad_id", ["", "a" * 201, "bad space", "bad/id", "bad\\id", "bad\n", "badé", "--last;"])
+def test_session_id_bounds_and_charset(kind, sample, bad_id):
+    stdout = sample.replace('"opaque.A_1:-"', json.dumps(bad_id))
+    assert SPECS[kind].parse_session_id(stdout) is None
+    assert SPECS[kind].parse_session_id(sample + stdout) is None
+
+
+@pytest.mark.parametrize("kind,sample", [("cc", CC), ("cx", CX), ("ag", AG)])
+@pytest.mark.parametrize("bad_id", [None, 42, True, {}, []])
+def test_session_id_must_be_a_string(kind, sample, bad_id):
+    assert SPECS[kind].parse_session_id(sample.replace('"opaque.A_1:-"', json.dumps(bad_id))) is None
+
+
+@pytest.mark.parametrize("kind,sample", [("cc", CC), ("cx", CX), ("ag", AG)])
+def test_session_id_at_length_limit_and_missing_output(kind, sample):
+    assert SPECS[kind].parse_session_id(sample.replace("opaque.A_1:-", "a" * 200)) == "a" * 200
+    for stdout in ("", "not JSON", "[]", "{}", '{"type":'):
+        assert SPECS[kind].parse_session_id(stdout) is None
+
+
+@pytest.mark.parametrize("writable", [False, True])
+def test_cc_fresh_and_resume_argv(writable):
+    spec = CcSpec()
+    common = ["--model", "m-test", "--effort", "high"]
+    if writable:
+        common += ["--permission-mode", "acceptEdits"]
+    prefix = ["-p", "-", "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--disable-slash-commands"]
+    tail = ["--append-system-prompt", HEADLESS_NOTE]  # #545: the headless foreground rule
+    assert spec.argv("m-test", "high", "question", writable) == prefix + common + tail
+    resumed = spec.argv("m-test", "high", "question", writable, "opaque.A_1:-")
+    assert resumed == prefix + ["--resume", "opaque.A_1:-"] + common + tail
+    assert "latest" not in resumed and "--last" not in resumed
+
+
+@pytest.mark.parametrize("writable", [False, True])
+@pytest.mark.parametrize("model,effort", [(None, None), ("m-test", "high")])
+def test_cx_fresh_and_resume_argv(writable, model, effort):
+    spec = CxSpec()
+    common = ["-m", model, "-c", f"model_reasoning_effort={effort}"] if model else []
+    common += [
+        "--disable", "apps", "--disable", "plugins", "--disable", "browser_use", "--disable", "computer_use",
+        "--disable", "image_generation", "--disable", "tool_suggest", "--json", "-",
+    ]
+    fresh = ["exec", "--skip-git-repo-check", "-s", "workspace-write" if writable else "read-only"]
+    assert spec.argv(model, effort, "question", writable) == fresh + common
+    resumed = spec.argv(model, effort, "question", writable, "opaque.A_1:-")
+    sandbox = "workspace-write" if writable else "read-only"
+    assert resumed == ["exec", "resume", "opaque.A_1:-", "--skip-git-repo-check", "-c", f'sandbox_mode="{sandbox}"'] + common
+    assert "-s" not in resumed and "latest" not in resumed and "--last" not in resumed
+
+
+@pytest.mark.parametrize("writable", [False, True])
+@pytest.mark.parametrize("model,effort", [(None, None), ("m-test", "high")])
+def test_ag_fresh_and_resume_argv(writable, model, effort):
+    spec = AgSpec()
+    fresh = ["-p", "question", "--output-format", "json", "--disable-slash-commands"]
+    if model:
+        fresh += ["--model", model, "--effort", effort]
+    fresh += ["--mode", "accept-edits" if writable else "plan"]  # #512: read-only asks use agy's plan mode
+    assert spec.argv(model, effort, "question", writable) == fresh
+    assert spec.argv(model, effort, "question", writable, "opaque.A_1:-") == (
+        fresh + ["--conversation", "opaque.A_1:-"])
+
+
+@pytest.mark.parametrize("session", [None, "conv-1"])
+def test_ag_stream_fresh_and_resume_argv(session):
+    expected = ["--input-format", "stream-json", "--output-format", "stream-json", "--disable-slash-commands",
+                "--model", "m-test", "--effort", "high", "--mode", "plan"]
+    if session is not None:
+        expected += ["--conversation", session]
+    assert AgSpec.stream_argv("m-test", "high", vendor_session_id=session) == [*expected, "-p="]
+
+
+@pytest.mark.parametrize("kind,sample,source", [("cc", CC, "cc.result.session_id"), ("cx", CX, "cx.thread.started"),
+                                                   ("ag", AG, "ag.conversation_id")])
+def test_terminal_candidate_and_explicit_binding(kind, sample, source, monkeypatch):
+    invocations = []
+
+    def process(argv, **kwargs):
+        invocations.append((argv, kwargs))
+        stdin = kwargs["stdin"]
+        result = ProcessResult(123, 0, sample.encode(), b"", False, False, 0.1,
+                               stdin_state="none" if stdin is None else "complete", stdin_bytes_written=len(stdin or b""))
+        return SimpleNamespace(pid=123, start=lambda *, suspended=False: None, cancel_launch=lambda: None, wait=lambda: result)
+
+    monkeypatch.setattr(cli_runtime, "BoundedProcess", process)
+    turn_vars = ("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY")
+    env_extra = {name.lower(): "0" for name in turn_vars} if kind == "cc" else None
+    adapter = CliRuntimeTarget(kind, Path(__file__).parent, command=["fake.exe"], writable=(kind == "ag"), env_extra=env_extra)
+    session = adapter.create_session()
+    record = SimpleNamespace(body="question")
+    first = list(adapter.deliver(session, record, []))
+    expected = {"response": "OK", "vendor_session": {"id": "opaque.A_1:-", "source": source}}
+    if kind in ("cx", "ag"):
+        expected["usage"] = {"input_tokens": 200, "cached_input_tokens": 150, "output_tokens": 10}
+    actual = first[-1][1]
+    telemetry = actual.pop("provider_telemetry")
+    assert actual == expected
+    assert telemetry["schema_version"] == 1
+    assert telemetry["scope"] == "session_cumulative"
+    options = frozenset({"cc": {"no_chrome"}, "cx": {"disable_analytics"}}.get(kind, ()))
+    spec = SPECS[kind]
+    prefix = ["fake.exe", *spec.launch_prefix(options=options)]
+    assert invocations[-1][0] == [*prefix, *spec.argv(None, None, "question", writable=(kind == "ag"), options=options)]
+    assert adapter.can_resume is True and adapter.resumable is True
+    assert SPECS[kind].can_resume is True
+    assert adapter.resume_session(session) == "missing"
+    outcome = adapter.resume_session(session, vendor_session_id=first[-1][1]["vendor_session"]["id"])
+    assert outcome == "ok"
+    resumed = list(adapter.deliver(session, record, []))[-1][1]
+    assert resumed.pop("provider_telemetry") == telemetry
+    assert resumed == expected
+    assert invocations[-1][0] == [*prefix, *spec.argv(
+        None, None, "question", writable=(kind == "ag"), vendor_session_id="opaque.A_1:-", options=options)]
+    assert invocations[-1][1]["stdin"] == (None if kind == "ag" else b"question")
+    # Vendor bindings do not leak to a different local session.
+    list(adapter.deliver(adapter.create_session(), record, []))
+    assert invocations[-1][0] == invocations[0][0]
+    if kind == "cc":
+        for _, options in invocations:
+            child_env = options["env"]
+            assert {key: value for key, value in child_env.items() if key.upper() in turn_vars} == dict.fromkeys(turn_vars, "1")
+
+
+@pytest.mark.parametrize("kind,sample", [("cc", CC), ("cx", CX), ("ag", AG)])
+def test_invalid_vendor_binding_and_failed_terminal(kind, sample, monkeypatch):
+    adapter = CliRuntimeTarget(kind, Path(__file__).parent, command=["fake.exe"], writable=(kind == "ag"))
+    assert adapter.resume_session("session", vendor_session_id="bad/id") == "rejected"
+    assert adapter.resume_session("session", vendor_session_id="a" * 201) == "rejected"
+    result = ProcessResult(123, 1, sample.encode(), b"error", False, False, 0.1,
+                           stdin_state="none" if kind == "ag" else "complete", stdin_bytes_written=0 if kind == "ag" else 8)
+    monkeypatch.setattr(cli_runtime, "BoundedProcess", lambda *a, **kw: SimpleNamespace(
+        pid=123, start=lambda *, suspended=False: None, cancel_launch=lambda: None, wait=lambda: result))
+    events = adapter.deliver("session", SimpleNamespace(body="question"), [])
+    assert next(events)[0] == "started"
+    with pytest.raises(RuntimeTargetError, match=f"{kind} exited 1"):
+        next(events)
+
+
+@pytest.mark.parametrize("kind,sample", [("cc", CC), ("cx", CX)])
+def test_conflicting_ids_omit_terminal_candidate(kind, sample, monkeypatch):
+    stdout = sample + sample.replace("opaque.A_1:-", "other")
+    result = ProcessResult(123, 0, stdout.encode(), b"", False, False, 0.1,
+                           stdin_state="complete", stdin_bytes_written=8)
+    monkeypatch.setattr(cli_runtime, "BoundedProcess", lambda *a, **kw: SimpleNamespace(
+        pid=123, start=lambda *, suspended=False: None, cancel_launch=lambda: None, wait=lambda: result))
+    adapter = CliRuntimeTarget(kind, Path(__file__).parent, command=["fake.exe"])
+    events = list(adapter.deliver("session", SimpleNamespace(body="question"), []))
+    assert "vendor_session" not in events[-1][1]
+
+
+@pytest.mark.parametrize("kind", ["cc", "cx", "ag"])
+def test_binding_includes_canonical_cwd_and_writable_and_version(tmp_path, kind):
+    adapter = CliRuntimeTarget(kind, tmp_path)
+    provider, _, scope = adapter.binding().partition("#")
+    assert provider == "default/default" and len(scope) == 12  # a short digest of cwd+mode: no local path in Records
+    assert str(tmp_path) not in adapter.binding()
+    assert adapter.binding() == CliRuntimeTarget(kind, tmp_path / "child" / "..").binding()
+    assert adapter.binding() != CliRuntimeTarget(kind, tmp_path / "other").binding()
+    assert adapter.binding() != CliRuntimeTarget(kind, tmp_path, writable=True).binding()
+    assert adapter.fingerprint() == f"adapter:{kind}:v2"
+
+
+@pytest.mark.parametrize("kind", ["cc", "cx", "ag"])
+def test_resume_capability_is_static_and_controls_remain_unsupported(kind, monkeypatch):
+    adapter = CliRuntimeTarget(kind, Path.cwd(), command=["fake-cli"])
+    monkeypatch.setattr(common, "command_identity", lambda *_: None)
+
+    def probe(_base, args, **_kwargs):
+        if args == ["--version"]:
+            stdout = b"CLI 1.2.3"
+        else:
+            assert args == ["--help"]
+            stdout = f"usage: fake-cli {resume_option}".encode()
+        return ProcessResult(123, 0, stdout, b"", False, False, 0.1)
+
+    monkeypatch.setattr(common, "probe_cli", probe)
+    assert not adapter.supports_interrupt and not adapter.supports_steer
+    for resume_option, cli_support in ((SPECS[kind].resume_flag, "supported"), ("", "unsupported")):
+        caps = adapter.discover()["capabilities"]
+        assert caps["resume"]["status"] == "supported"
+        assert caps["resume"]["cli_status"] == cli_support
+        assert caps["interrupt"]["status"] == caps["steer"]["status"] == "unsupported"

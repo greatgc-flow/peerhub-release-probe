@@ -1,0 +1,513 @@
+"""Bounded subprocess runner (extension side). Explicit argv, never a shell; bounded time and output."""
+from __future__ import annotations
+
+import io
+import math
+import os
+import queue
+import select
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Mapping, Sequence, cast
+
+from peerhub.extensions.process_tree import kill_process_tree
+
+DEFAULT_TIMEOUT_S = 120.0
+DEFAULT_MAX_BYTES = 1_048_576
+STDIN_CHUNK = 65_536
+_CMD_UNSAFE = set('&|<>^%"\r\n\0!')
+
+# The pipe's write end belongs only to the ask. EOF means the ask died before approval.
+_WAIT_FOR_LAUNCH = (
+    "import os, sys\n"
+    "gate, status = map(int, sys.argv[1:3])\n"
+    "os.set_inheritable(status, False)\n"
+    "allowed = os.read(gate, 1) == b'1'\n"
+    "os.close(gate)\n"
+    "if not allowed: sys.exit(125)\n"
+    "try:\n"
+    "    os.execvpe(sys.argv[3], sys.argv[3:], os.environ)\n"
+    "except OSError as exc:\n"
+    "    os.write(status, str(exc.strerror or exc).encode('utf-8', 'replace')[:1024])\n"
+    "    sys.exit(126)\n"
+)
+
+
+class SpawnFailure(OSError):
+    """The OS rejected the launch, directly or through the supervised exec status pipe."""
+
+
+class WorkerStartFailure(RuntimeError):
+    """A process was spawned but its I/O workers could not start."""
+
+
+@dataclass(frozen=True)
+class ProcessResult:
+    pid: int
+    returncode: int | None
+    stdout: bytes
+    stderr: bytes
+    timed_out: bool
+    output_exceeded: bool
+    duration_s: float
+    silence_timed_out: bool = False
+    aborted: bool = False
+    termination_confirmed: bool | None = None
+    output_truncated: bool = False
+    stdout_truncated: bool = False
+    drain_timed_out: bool = False
+    display_truncated: bool = False
+    parser_failed: bool = False
+    stdin_state: str = "none"  # none | pending | complete | short | broken | error
+    stdin_bytes_written: int = 0
+
+
+def _write_some(stdin: Any, view: memoryview) -> int | None:
+    """The one stdin write seam: an unbuffered write that may accept fewer bytes than offered."""
+    return stdin.raw.write(view)
+
+
+class _HeadTailBuffer:
+    """Bounded byte buffer implementing a head + tail retention policy.
+
+    If total bytes received <= max_bytes, all bytes are preserved.
+    If total bytes received > max_bytes, at most max_bytes are retained:
+    the head retains the first (max_bytes // 2) bytes, and the tail retains
+    the most recent (max_bytes - max_bytes // 2) bytes. Middle bytes are discarded.
+    Memory is bounded at all times by (max_bytes + chunk_size).
+    """
+
+    def __init__(self, max_bytes: int) -> None:
+        self.max_bytes = max_bytes
+        self.head_limit = max(0, max_bytes // 2)
+        self.tail_limit = max(0, max_bytes - self.head_limit)
+        self.head = bytearray()
+        self.tail = bytearray()
+        self.total_bytes = 0
+
+    def feed(self, chunk: bytes) -> None:
+        if not chunk:
+            return
+        self.total_bytes += len(chunk)
+        if len(self.head) < self.head_limit:
+            room = self.head_limit - len(self.head)
+            self.head.extend(chunk[:room])
+            tail_chunk = chunk[room:]
+        else:
+            tail_chunk = chunk
+        if tail_chunk and self.tail_limit > 0:
+            self.tail.extend(tail_chunk)
+            if len(self.tail) > self.tail_limit:
+                del self.tail[:-self.tail_limit]
+
+    def get_bytes(self) -> bytes:
+        return bytes(self.head) + bytes(self.tail)
+
+    @property
+    def truncated(self) -> bool:
+        return self.total_bytes > self.max_bytes
+
+
+def check_argv(argv: Sequence[Any]) -> None:
+    """Reject argv that cannot be passed safely (checked BEFORE any spawn; raises ValueError)."""
+    if not argv or not all(isinstance(a, str) and a and "\0" not in a for a in argv):
+        raise ValueError("argv must be a non-empty list of non-empty strings without NUL")
+    if sys.platform == "win32" and os.path.splitext(argv[0])[1].lower() in (".cmd", ".bat"):
+        if any(_CMD_UNSAFE & set(a) for a in argv[1:]):  # Windows runs .cmd through cmd.exe: metacharacters would be interpreted
+            raise ValueError("argument contains characters unsafe for a .cmd wrapper")
+
+
+def decode_stderr(raw: bytes, *, fallback_encoding: str | None = None) -> str:
+    """Decode subprocess stderr using evidenced encoding (Windows: OEM code page via GetOEMCP/GetConsoleOutputCP, fall back UTF-8 with replacement)."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        candidates: list[str] = []
+        if fallback_encoding:
+            candidates.append(fallback_encoding)
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                k32 = getattr(ctypes, "windll", None) and getattr(ctypes.windll, "kernel32", None)
+                if k32:
+                    for fn in ("GetConsoleOutputCP", "GetOEMCP"):
+                        func = getattr(k32, fn, None)
+                        if func:
+                            cp = func()
+                            if cp:
+                                name = f"cp{cp}"
+                                if name not in candidates:
+                                    candidates.append(name)
+            except Exception:
+                pass
+            try:
+                import locale
+                pref = locale.getpreferredencoding(False)
+                if pref and pref.lower().replace("-", "") != "utf8" and pref not in candidates:
+                    candidates.append(pref)
+            except Exception:
+                pass
+        for enc in candidates:
+            try:
+                return raw.decode(enc)
+            except (LookupError, UnicodeDecodeError):
+                pass
+        return raw.decode("utf-8", "replace")
+
+
+class BoundedProcess:
+    """start() raises SpawnFailure only when no process was created; wait() never raises for post-spawn failures."""
+
+    def __init__(self, argv: Sequence[str], *, stdin: bytes | None, cwd: str, env: Mapping[str, str],
+                 timeout_s: float = DEFAULT_TIMEOUT_S, max_bytes: int = DEFAULT_MAX_BYTES,
+                 silence_timeout_s: float | None = None,
+                 on_stdout: Callable[[bytes], None] | None = None,
+                 on_display: Callable[[bytes], None] | None = None) -> None:
+        if silence_timeout_s is not None and (not math.isfinite(silence_timeout_s) or silence_timeout_s <= 0):
+            raise ValueError("silence timeout must be finite and positive")
+        self._argv, self._stdin, self._cwd, self._env = list(argv), stdin, cwd, dict(env)
+        self._timeout_s, self._max_bytes = timeout_s, max_bytes
+        self._silence_timeout_s = silence_timeout_s
+        self._activity_lock = threading.Lock()
+        self._last_output = 0.0
+        self._on_stdout = on_stdout
+        self._on_display = on_display
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._launch_gate: int | None = None
+        self._launch_status: int | None = None
+        self._t0 = 0.0
+        self._bufs: dict[str, _HeadTailBuffer] = {"out": _HeadTailBuffer(max_bytes), "err": _HeadTailBuffer(max_bytes)}
+        self._aborted = threading.Event()
+        self._kill_lock = threading.Lock()
+        self._termination_confirmed: bool | None = None
+        self._drain_threads: list[threading.Thread] = []
+        self._display_queue: queue.Queue[bytes | None] = queue.Queue()
+        self._display_thread: threading.Thread | None = None
+        self._display_truncated = False
+        self._display_bytes = 0
+        self._display_lock = threading.Lock()
+        self._display_max_bytes = max(0, max_bytes)
+        self._parser_failed = False
+        self._stdin_state = "pending"
+        self._stdin_written = 0
+        self._stdin_done = threading.Event()
+
+    @property
+    def pid(self) -> int:
+        assert self._proc is not None
+        return self._proc.pid
+
+    @property
+    def termination_confirmed(self) -> bool | None:
+        return self._termination_confirmed
+
+    @property
+    def display_truncated(self) -> bool:
+        return self._display_truncated
+
+    def mark_display_truncated(self) -> None:
+        self._display_truncated = True
+
+    @property
+    def parser_failed(self) -> bool:
+        return self._parser_failed
+
+    def start(self, *, suspended: bool = False) -> "BoundedProcess":
+        check_argv(self._argv)
+        self._t0 = time.monotonic()
+        self._last_output = self._t0
+        try:
+            if suspended:
+                read_gate, self._launch_gate = os.pipe()
+                try:
+                    self._launch_status, write_status = os.pipe()
+                    try:
+                        argv = [sys.executable, "-I", "-S", "-c", _WAIT_FOR_LAUNCH,
+                                str(read_gate), str(write_status), *self._argv]
+                        self._proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                                      cwd=self._cwd, env=self._env, start_new_session=True,
+                                                      pass_fds=(read_gate, write_status))
+                    finally:
+                        os.close(write_status)
+                finally:
+                    os.close(read_gate)
+            else:
+                self._proc = subprocess.Popen(self._argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                              cwd=self._cwd, env=self._env, shell=False,
+                                              start_new_session=sys.platform != "win32")
+        except (OSError, ValueError) as e:
+            self.cancel_launch()
+            raise SpawnFailure(f"{type(e).__name__}: {getattr(e, 'strerror', None) or e}") from e
+        p = self._proc
+        workers: list[threading.Thread] = []
+        try:
+            # default bufsize=-1 => the pipes are io.BufferedReader (read1 available)
+            out, err = cast(io.BufferedReader, p.stdout), cast(io.BufferedReader, p.stderr)
+            out_thread = threading.Thread(target=self._pump, args=(out, "out"), daemon=True)
+            err_thread = threading.Thread(target=self._pump, args=(err, "err"), daemon=True)
+            feed_thread = threading.Thread(target=self._feed, args=(p,), daemon=True)
+            self._drain_threads = [out_thread, err_thread]
+            workers = [out_thread, err_thread, feed_thread]
+            if self._on_display is not None:
+                self._display_thread = threading.Thread(target=self._drain_display, daemon=True)
+                self._display_thread.start()
+            for worker in workers:
+                worker.start()
+        except Exception as e:
+            self._termination_confirmed = False
+            killed = p.poll() is None and kill_process_tree(p)
+            if not killed and p.poll() is None:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+            try:
+                p.wait(timeout=10)
+                self._termination_confirmed = killed
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            self._on_display = None
+            self._display_queue.put_nowait(None)
+            for index, pipe in enumerate((p.stdout, p.stderr, p.stdin)):
+                if pipe is not None and (index >= len(workers) or not workers[index].is_alive()):
+                    try:
+                        pipe.close()
+                    except (OSError, ValueError):
+                        pass
+            raise WorkerStartFailure(f"could not start process workers: {e}") from e
+        return self
+
+    def release_launch(self) -> None:
+        gate, status = self._launch_gate, self._launch_status
+        assert gate is not None and status is not None
+        try:
+            os.write(gate, b"1")
+            remaining = max(0.0, self._t0 + self._timeout_s - time.monotonic())
+            ready, _, _ = select.select([status], [], [], min(5.0, remaining))
+            if not ready:
+                raise TimeoutError("supervised launch did not confirm exec")
+            error = os.read(status, 1024)
+            if error:
+                raise SpawnFailure(error.decode("utf-8", "replace"))
+        finally:
+            self.cancel_launch()
+
+    def cancel_launch(self) -> None:
+        gate, status = self._launch_gate, self._launch_status
+        self._launch_gate = self._launch_status = None
+        if gate is not None:
+            os.close(gate)
+        if status is not None:
+            os.close(status)
+
+    def _drain_display(self) -> None:
+        while True:
+            chunk = self._display_queue.get()
+            if chunk is None:
+                break
+            with self._display_lock:
+                self._display_bytes = max(0, self._display_bytes - len(chunk))
+            if self._on_display is not None:
+                try:
+                    self._on_display(chunk)
+                except Exception:
+                    self._on_display = None
+                    self._display_truncated = True
+
+
+    def _pump(self, stream: io.BufferedReader, key: str) -> None:
+        buf = self._bufs[key]
+        try:
+            while True:
+                chunk = stream.read1(65536)
+                if not chunk:
+                    return
+                with self._activity_lock:
+                    self._last_output = time.monotonic()
+                buf.feed(chunk)
+                if key == "out":
+                    if self._on_stdout is not None:
+                        try:
+                            self._on_stdout(chunk)
+                        except Exception:
+                            self._parser_failed = True
+                            self._on_stdout = None
+                    if self._on_display is not None:
+                        with self._display_lock:
+                            room = max(0, self._display_max_bytes - self._display_bytes)
+                            if room > 0:
+                                kept = chunk[:room]
+                                self._display_queue.put_nowait(kept)
+                                self._display_bytes += len(kept)
+                                if len(chunk) > room:
+                                    self._display_truncated = True
+                            else:
+                                self._display_truncated = True
+        except (OSError, ValueError):
+            return
+        finally:
+            if key == "out":
+                self._display_queue.put_nowait(None)
+
+    def _feed(self, p: "subprocess.Popen[bytes]") -> None:
+        """Write the payload in bounded chunks and record how far it got; `complete` needs every byte and a clean close."""
+        stdin = p.stdin
+        try:
+            if stdin is None or self._stdin is None:
+                if stdin is not None:
+                    try:
+                        stdin.close()
+                    except (OSError, ValueError):
+                        pass
+                self._stdin_state = "none"
+                return
+            payload = memoryview(self._stdin)
+            state = "complete"
+            try:
+                while self._stdin_written < len(payload):
+                    n = _write_some(stdin, payload[self._stdin_written:self._stdin_written + STDIN_CHUNK])
+                    if not n:
+                        state = "short"
+                        break
+                    self._stdin_written += n
+            except OSError:
+                state = "broken"
+            except Exception:
+                state = "error"
+            try:
+                stdin.close()
+            except OSError:
+                state = "broken" if state == "complete" else state
+            except Exception:
+                state = "error" if state == "complete" else state
+            self._stdin_state = state
+        finally:
+            self._stdin_done.set()
+
+    def terminate(self) -> None:
+        """Kill the tree and observe exit without consuming delivery output on this thread."""
+        with self._kill_lock:
+            p = self._proc
+            if p is None or p.poll() is not None:
+                self._termination_confirmed = False
+                raise OSError("nothing running")
+            # Even a racing zero exit must not become a successful delivery after cancellation.
+            self._aborted.set()
+            killed = kill_process_tree(p)
+            try:
+                p.wait(timeout=10)
+            except subprocess.TimeoutExpired as e:
+                self._termination_confirmed = False
+                raise OSError("process exit could not be confirmed") from e
+            if not killed:
+                self._termination_confirmed = False
+                if sys.platform == "win32":
+                    raise OSError("process-tree termination could not be confirmed "
+                                  "(taskkill reported an unkillable child; the main process exited)")
+                raise OSError("process-tree termination could not be confirmed")
+            self._termination_confirmed = True
+
+    def abort(self) -> None:
+        """Kill and reap (used when the consumer stops iterating a delivery)."""
+        with self._kill_lock:
+            self._aborted.set()
+            p = self._proc
+            if p is not None and self._termination_confirmed is None:
+                if p.poll() is not None:
+                    # A parent that exited while a child survived cannot be confirmed.
+                    self._termination_confirmed = False
+                else:
+                    killed = kill_process_tree(p)
+                    try:
+                        p.wait(timeout=10)
+                        self._termination_confirmed = killed
+                    except subprocess.TimeoutExpired:
+                        self._termination_confirmed = False
+        self.wait()
+
+    def wait(self) -> ProcessResult:
+        p = self._proc
+        assert p is not None
+        timed_out = False
+        silence_timed_out = False
+        deadline = self._t0 + self._timeout_s
+        while p.poll() is None and not self._aborted.is_set():
+            if time.monotonic() >= deadline:
+                timed_out = True
+                break
+            with self._activity_lock:
+                last_output = self._last_output
+            if self._silence_timeout_s is not None and time.monotonic() - last_output >= self._silence_timeout_s:
+                silence_timed_out = True
+                break
+            time.sleep(0.02)
+        with self._kill_lock:
+            needed = timed_out or silence_timed_out or self._aborted.is_set()
+            if needed and self._termination_confirmed is None:
+                if p.poll() is not None:
+                    # A parent that exited while a child survived cannot be confirmed.
+                    self._termination_confirmed = False
+                else:
+                    killed = kill_process_tree(p)
+                    wait_timeout = 10.0 if killed else 0.2
+                    try:
+                        p.wait(timeout=wait_timeout)
+                        self._termination_confirmed = killed
+                    except subprocess.TimeoutExpired:
+                        self._termination_confirmed = False
+            elif not needed:
+                try:
+                    p.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+        # One shared deadline bounds the drain and the stdin writer (#367): timeout + reap (10 s) + 5 s.
+        alive = p.poll() is None
+        deadline = time.monotonic() + (0.2 if alive else 5.0)
+        drain_timed_out = alive
+        if not alive:
+            for t in self._drain_threads:
+                t.join(timeout=max(0.0, deadline - time.monotonic()))
+                if t.is_alive():
+                    drain_timed_out = True
+        self._stdin_done.wait(timeout=max(0.0, deadline - time.monotonic()))
+        if self._display_thread is not None:
+            self._display_thread.join(timeout=0.1)
+            if self._display_thread.is_alive():
+                self._display_truncated = True
+                self._on_display = None
+
+        # Never close a pipe whose drain thread is alive (its blocked read holds the stream lock) nor stdin (the writer owns it).
+        for t, s in zip(self._drain_threads, (p.stdout, p.stderr)):
+            try:
+                if s is not None and not t.is_alive():
+                    s.close()
+            except OSError:
+                pass
+        out_bytes = self._bufs["out"].get_bytes()
+        err_bytes = self._bufs["err"].get_bytes()
+        stdout_truncated = self._bufs["out"].truncated
+        stderr_truncated = self._bufs["err"].truncated
+        truncated = stdout_truncated or stderr_truncated
+        return ProcessResult(pid=p.pid, returncode=p.returncode, stdout=out_bytes, stderr=err_bytes,
+                             timed_out=timed_out, output_exceeded=truncated, output_truncated=truncated,
+                             stdout_truncated=stdout_truncated,
+                             duration_s=time.monotonic() - self._t0, silence_timed_out=silence_timed_out,
+                             aborted=self._aborted.is_set(), termination_confirmed=self._termination_confirmed,
+                             drain_timed_out=drain_timed_out,
+                             display_truncated=self._display_truncated,
+                             parser_failed=self._parser_failed,
+                             stdin_state=self._stdin_state if self._stdin_done.is_set() else "pending",
+                             stdin_bytes_written=self._stdin_written)
+
+
+def run_bounded(argv: Sequence[str], *, stdin: bytes | None, cwd: str, env: Mapping[str, str],
+                timeout_s: float = DEFAULT_TIMEOUT_S, max_bytes: int = DEFAULT_MAX_BYTES,
+                silence_timeout_s: float | None = None,
+                on_stdout: Callable[[bytes], None] | None = None,
+                on_display: Callable[[bytes], None] | None = None) -> ProcessResult:
+    return BoundedProcess(argv, stdin=stdin, cwd=cwd, env=env, timeout_s=timeout_s, max_bytes=max_bytes,
+                          silence_timeout_s=silence_timeout_s,
+                          on_stdout=on_stdout, on_display=on_display).start().wait()

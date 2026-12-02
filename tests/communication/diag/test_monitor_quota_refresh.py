@@ -1,0 +1,556 @@
+import io
+import json
+import os
+import sqlite3
+from contextlib import closing, nullcontext
+from pathlib import Path
+from threading import Event
+
+import pytest
+
+from peerhub._console import ANSI_ESCAPE
+from peerhub.cli import monitor, monitor_layout, monitor_view, monitor_refresh
+from peerhub.extensions import diag_quota, quota_capture
+from peerhub.cli.app import main
+from peerhub.extensions.diag_quota import format_quota_table
+from peerhub.cli.quota_format import format_left_percent
+from peerhub.extensions.observation_model import QUOTA_MAX_AGE_SECONDS, QUOTA_NOTICE_AGE_SECONDS
+
+LEFT_72 = format_left_percent(.72)
+
+
+def _reading(age, **fields):
+    return {"peer_id": "cc", "kind": "quota", "pool_ref": "quota:cc:C-7D", "state": "MEASURED",
+            "age_seconds": age, "ttl_seconds": 300, "measurements": {"remaining_fraction": .72}, **fields}
+
+
+def _frame(items):
+    return {"status": "OK", "read_at": 1_800_000_000,
+            "groups": {"capacity": {"status": "OK", "data": {"observations": items}}}}
+
+
+@pytest.mark.parametrize("view", ["plain", "rich"])
+@pytest.mark.parametrize("width", [39, 100])
+@pytest.mark.parametrize("age,notice", [
+    (None, "quota: no reading"), (QUOTA_NOTICE_AGE_SECONDS, ""),
+    (QUOTA_NOTICE_AGE_SECONDS + 1, "quota 1h old"), (5 * 3600, "quota 5h old"),
+    (86400, "quota 1d old"), (8 * 86400, "quota: no reading"),
+])
+def test_stale_notice_has_the_same_position_and_wording(age, notice, view, width):
+    payload = _frame([] if age is None else [_reading(age)])
+    for expand in (False, True):
+        rendered = monitor_view.render_grouped_frame(payload, view=view, width=width, height=12, expand=expand)
+        rows = ANSI_ESCAPE.sub("", rendered).splitlines()
+        if notice:
+            assert " ".join(rows[2:]).startswith(notice + " -> peerhub observation refresh")
+        else:
+            assert "quota 1h old" not in rendered
+
+
+@pytest.mark.parametrize("view", ["plain", "rich"])
+@pytest.mark.parametrize("width", [39, 100])
+@pytest.mark.parametrize("expand", [False, True])
+@pytest.mark.parametrize("age,show_note", [(180, True), (QUOTA_MAX_AGE_SECONDS - 1, True), (QUOTA_MAX_AGE_SECONDS, False)])
+def test_timeout_note_uses_recent_measured_pools(age, show_note, view, width, expand):
+    reading = _reading(age, state="STALE" if age >= 300 else "MEASURED", stored_state="MEASURED")
+    timeout = _reading(20, pool_ref=None, state="ERROR", measurements=None, reason="claude_usage_timeout")
+    text = monitor_view.render_grouped_frame(_frame([reading, timeout]), view=view, width=width, expand=expand)
+    if show_note:
+        assert " ".join(text.split()).count(f"cc probe timeout (last observed {age // 60}m ago)") == 1
+        assert LEFT_72 in text and "cc probe error" not in text
+    else:
+        assert "cc probe timeout (last observed" not in text
+
+
+def test_diag_quota_uses_the_same_notice():
+    report = {"source_db": "db", "status": "OK", "overall": "UNKNOWN", "error": None,
+              "pools": [], "reset_credits": []}
+    assert format_quota_table(report).splitlines()[0] == "quota: no reading -> peerhub observation refresh"
+
+
+@pytest.fixture
+def quota_age_connection(monkeypatch):
+    from peerhub.extensions import observation
+
+    connect = sqlite3.connect
+    with closing(connect(":memory:", isolation_level=None)) as store:
+        store.executescript(observation._DDL)
+        for trigger in observation._TRIGGERS:
+            store.execute(trigger)
+
+        def open_snapshot(*args, **kwargs):
+            conn = connect(":memory:", isolation_level=None)
+            store.backup(conn)
+            return conn
+
+        monkeypatch.setattr(sqlite3, "connect", open_snapshot)
+        yield store
+
+
+def _store_quota(store, now, peer, name, age, state, payload, *, skew=0):
+    from peerhub.extensions.observation_model import epoch_to_iso
+
+    pool = f"quota:{peer}:{name}"
+    store.execute("INSERT INTO resource_pools(resource_pool_id,provider,kind) VALUES (?, ?, 'QUOTA')", (pool, peer))
+    if state is not None:
+        captured = now - age
+        store.execute("INSERT INTO observations(observation_id,subject_ref,kind,resource_pool_ref,source,state,"
+                      "payload_json,observed_at,captured_at,effective_at_us) VALUES (?, ?, 'quota', ?, ?, ?, ?, ?, ?, ?)",
+                      (pool, peer, pool, peer, state, json.dumps(payload), epoch_to_iso(captured + skew),
+                       epoch_to_iso(captured), captured * 1_000_000))
+
+
+@pytest.fixture
+def quota_age_store(quota_age_connection, weekly_age):
+    from peerhub.extensions.observation_model import NOT_REPORTED_REASON
+
+    now = 1_800_000_000
+    for peer, family, offset, short_state in [
+        ("cc", "C", 0, "ABSENT"), ("cx", "X", 30, "ERROR"), ("ag", "A", 60, None),
+    ]:
+        _store_quota(quota_age_connection, now, peer, f"{family}-7D", (weekly_age or 0) - offset,
+                     "MEASURED" if weekly_age is not None else None, {"remaining_fraction": .72, "resets_at": now + 86400})
+        reason = {"reason": NOT_REPORTED_REASON} if short_state == "ABSENT" else {"condition": "provider_probe_error"}
+        _store_quota(quota_age_connection, now, peer, f"{family}-5H", 8 * 86400 + 3600, short_state, reason)
+    return now
+
+
+def test_monitor_quota_rows_include_adapters_and_skip_non_provider_peers(quota_age_connection):
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+
+    quota_age_connection.execute("CREATE TABLE peers(peer_id TEXT, display_name TEXT, adapter_ref TEXT)")
+    quota_age_connection.executemany("INSERT INTO peers VALUES (?, ?, ?)", [
+        ("user", "User", None), ("cc", "Claude", "claude"), ("review-worker", "Reviewer", "codex"),
+    ])
+    frame = render_monitor_frame(__file__, ["peers"], read_at=1_800_000_000)
+    peers = frame["groups"]["peers"]["data"]["peers"]
+    assert {peer["peer_id"]: peer["provider_kind"] for peer in peers} == {"cc": "cc", "review-worker": "cx", "user": None}
+    for width in (44, 100):
+        text = monitor_view.render_grouped_frame(frame, view="plain", width=width, expand=True)
+        assert "review-worker" in text and "user" not in text and "review-workerquota" not in text
+        if width >= 48:
+            assert "review-worker quota:" in text
+
+
+@pytest.mark.parametrize("mismatch", [False, True])
+def test_monitor_and_profile_check_share_current_version_evidence(quota_age_connection, monkeypatch, capsys, mismatch):
+    from peerhub.extensions import monitor_read_model, profile_stats
+    from peerhub.extensions.adapters import common
+    from peerhub.extensions.adapters.profiles import packaged_defaults_meta
+
+    expected = packaged_defaults_meta()["observed_versions"]
+    cached = {peer: {"version": version} for peer, version in expected.items()}
+    if mismatch:
+        cached["cc"] = {"failure": "timed_out", "timeout_s": 3}
+        cached["cx"] = {"version": "0.0.1"}
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("Current cache evidence must not start a CLI probe or write a cache entry")
+
+    for module in (monitor_read_model, profile_stats):
+        monkeypatch.setattr(module, "real_command", lambda peer, _sys_dir: [peer])
+    monkeypatch.setattr(common, "command_identity", lambda argv, _env: ((argv[0], "", 0, 0),))
+    monkeypatch.setattr(common, "probe_cache_path", lambda _namespace, identity, _env: Path(identity[0][0]))
+    monkeypatch.setattr(common, "probe_cache_lock", unexpected)
+    monkeypatch.setattr(common, "read_probe_cache", lambda path: (1.0, cached[path.name]))
+    monkeypatch.setattr(common, "write_probe_cache", unexpected)
+    monkeypatch.setattr(profile_stats, "run_version_probe", unexpected)
+    monkeypatch.setattr(profile_stats, "_installed_catalog", lambda *_: ({}, "test unavailable"))
+    monkeypatch.setattr(profile_stats, "read_profile_stats", lambda *_args, **_kwargs: [])
+
+    now = 1_800_000_000
+    old = {"status": "needs_recheck", "reasons": [f"{peer}: version_drift" for peer in expected],
+           "checks": {f"{peer}_version": "drift" for peer in expected}}
+    _store_quota(quota_age_connection, now, "cx", "X-7D", 10, "MEASURED",
+                 {"remaining_fraction": .70, "facts_report": old})
+    db = str(Path(__file__).resolve())
+    frame = monitor_read_model.render_monitor_frame(db, ["capacity"], read_at=now)
+    assert main(["--db", db, "profile", "check", "--json"]) == int(mismatch)
+    checked = json.loads(capsys.readouterr().out)
+    drift = {peer: f"{peer}: version_drift" for peer in checked["version_drift"]}
+    subjects = [a["subject"] for a in frame["alerts"] if a["code"] == "a6"]
+    assert subjects == list(drift.values()) == (["cx: version_drift"] if mismatch else [])
+    if mismatch:
+        assert checked["installed_versions"]["cc"] is None and checked["version_failures"]["cc"] == "timed_out"
+        report = monitor_read_model._current_version_facts(old, None)
+        assert report["checks"]["cc_version"] == "unknown"
+        assert report["installed_versions"] == checked["installed_versions"]
+
+
+@pytest.mark.parametrize("groups", [["capacity"], ["coverage"]])
+def test_stored_relative_reset_stops_aging_the_title(quota_age_connection, groups):
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+
+    now = 1_800_000_000
+    _store_quota(quota_age_connection, now, "cx", "X-7D", 10, "MEASURED", {"remaining_fraction": .58})
+    _store_quota(quota_age_connection, now, "cc", "C-7D", 60, "MEASURED",
+                 {"remaining_fraction": .72, "reset_in_seconds": 95}, skew=-30)
+    snapshot = render_monitor_frame(__file__, groups, human=True, read_at=now)
+    assert "quota age 1m" in monitor_view.render_grouped_frame(snapshot).splitlines()[1]
+    for frame in ({**snapshot, "display_elapsed_seconds": 6},
+                  render_monitor_frame(__file__, groups, human=True, read_at=now + 6)):
+        screen = monitor_view.render_grouped_frame(frame, width=120, expand=True)
+        assert "quota age 16s" in screen.splitlines()[1]
+        if groups == ["capacity"]:
+            assert "C-7D" not in screen
+
+
+def test_json_minimum_and_alerts_retire_relative_resets(quota_age_connection):
+    from peerhub.core.quota_policy import QUOTA_TTL_SECONDS
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+
+    now = 1_800_000_000
+    _store_quota(quota_age_connection, now, "cc", "C-7D", 0, "MEASURED",
+                 {"remaining_fraction": 0, "reset_in_seconds": 10})
+
+    before = render_monitor_frame(__file__, ["capacity"], read_at=now + 9)
+    assert before["min_quota"] == {"pool": "cc C-7D", "left_pct": 0, "state": "out", "aged": False}
+    assert any(alert["kind"] == "pool_out" and alert["subject"] == "cc C-7D" for alert in before["alerts"])
+    for age, evidence in ((10, "MEASURED"), (20, "MEASURED"), (QUOTA_TTL_SECONDS + 1, "STALE")):
+        after = render_monitor_frame(__file__, ["capacity"], read_at=now + age)
+        assert after["groups"]["capacity"]["data"]["observations"][0]["state"] == evidence
+        assert after["min_quota"] is None
+        assert all(alert["kind"] != "pool_out" for alert in after["alerts"])
+
+
+def test_newer_probe_failure_cannot_retain_a_relative_reading_past_its_reset(quota_age_connection):
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+    from peerhub.extensions.observation_model import epoch_to_iso
+
+    now = 1_800_000_000
+    _store_quota(quota_age_connection, now, "cc", "C-7D", 60, "MEASURED",
+                 {"remaining_fraction": .72, "reset_in_seconds": 95}, skew=-30)
+    stamp = epoch_to_iso(now - 10)
+    quota_age_connection.execute(
+        "INSERT INTO observations(observation_id,subject_ref,kind,resource_pool_ref,source,state,"
+        "payload_json,observed_at,captured_at,effective_at_us) VALUES "
+        "('failed','cc','quota','quota:cc:C-7D','cc','ERROR',?,?,?,?)",
+        (json.dumps({"condition": "provider_probe_error", "reason": "claude_usage_timeout"}),
+         stamp, stamp, (now - 10) * 1_000_000),
+    )
+    snapshot = render_monitor_frame(__file__, ["capacity"], human=True, read_at=now)
+    assert LEFT_72 in monitor_view.render_grouped_frame(snapshot, view="plain")
+    redraw = {**snapshot, "display_elapsed_seconds": 6}
+    assert LEFT_72 not in monitor_view.render_grouped_frame(redraw, view="plain")
+
+
+@pytest.mark.parametrize("weekly_age, expected_age, expected_notice", [
+    (3780, "1h03m", "quota 1h old"), (570, "9m", None), (None, "?", "quota: no reading"),
+])
+@pytest.mark.parametrize("groups", [["capacity"], ["coverage"]])
+def test_monitor_quota_age_uses_measured_pool_readings(quota_age_store, weekly_age, groups, expected_age, expected_notice):
+    from peerhub.extensions.monitor_read_model import render_monitor_frame
+
+    snapshot = render_monitor_frame(__file__, groups, human=True, read_at=quota_age_store)
+    for expand in (False, True):
+        rows = monitor_view.render_grouped_frame(snapshot, width=100, expand=expand).splitlines()
+        assert rows[1].endswith(f"quota age {expected_age}")
+        if expected_notice is None:
+            assert not rows[2].startswith("quota")
+        else:
+            assert rows[2].startswith(f"{expected_notice} -> peerhub observation refresh")
+            if weekly_age is not None:
+                assert "--peers" in rows[2] and "C-7D" in rows[2]
+
+
+@pytest.mark.parametrize("weekly_age, expected_notice", [
+    (3780, "quota 1h old"), (570, None), (None, "quota: no reading"),
+])
+def test_diag_quota_age_uses_measured_pool_readings(quota_age_store, weekly_age, expected_notice):
+    from peerhub.extensions.diag_quota import quota_report
+
+    report = quota_report(__file__, read_at=quota_age_store)
+    rows = format_quota_table(report).splitlines()
+    if expected_notice is None:
+        assert rows[0].startswith("quota/rate-limit evidence")
+    else:
+        assert rows[0].startswith(f"{expected_notice} -> peerhub observation refresh")
+        if weekly_age is not None:
+            assert "--peers" in rows[0] and "C-7D" in rows[0]
+    assert any("UNKNOWN" in row and "(no measurement)" in row for row in rows)
+
+
+def test_scoped_timeout_uses_history_without_rewriting_the_snapshot(monkeypatch):
+    from peerhub.extensions import monitor_read_model, observation
+    from peerhub.extensions.observation_model import epoch_to_iso
+
+    now = 1_800_000_000
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    conn.executescript(observation._DDL)
+    for trigger in observation._TRIGGERS:
+        conn.execute(trigger)
+    pool = "quota:cc:C-7D"
+    conn.execute("INSERT INTO resource_pools(resource_pool_id,provider,kind) VALUES (?, 'cc', 'QUOTA')", (pool,))
+    for age, state, payload in [
+        (420, "MEASURED", {"remaining_fraction": .72, "resets_at": now + 3600}),
+        (20, "ERROR", {"condition": "provider_probe_error", "reason": "timeout"}),
+    ]:
+        conn.execute("INSERT INTO observations(observation_id, subject_ref, kind, resource_pool_ref, source, state, "
+                     "payload_json, observed_at, captured_at, effective_at_us) VALUES (?, 'cc', 'quota', ?, 'cc', ?, ?, ?, ?, ?)",
+                     (state, pool, state, json.dumps(payload), epoch_to_iso(now - age), epoch_to_iso(now - age), (now - age) * 1_000_000))
+
+    monkeypatch.setattr(monitor_read_model.sqlite3, "connect", lambda *args, **kwargs: conn)
+    snapshot = monitor_read_model.render_monitor_frame(__file__, ["capacity"], human=True, read_at=now)
+    latest, = snapshot["groups"]["capacity"]["data"]["observations"]
+    assert latest["state"] == "ERROR" and latest["measurements"] is None
+    for expand in (False, True):
+        text = monitor_view.render_grouped_frame(snapshot, width=100, expand=expand)
+        assert LEFT_72 in text and " ".join(text.split()).count("cc probe timeout (last observed 7m ago)") == 1
+    assert latest["state"] == "ERROR" and latest["measurements"] is None
+
+
+class _Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
+@pytest.mark.parametrize("options,disabled,age,expected", [
+    ([], False, None, True), ([], False, monitor_refresh.QUOTA_TTL_SECONDS + 1, True),
+    ([], False, monitor_refresh.QUOTA_TTL_SECONDS, False),
+    (["--no-probe"], False, None, False), ([], True, None, False),
+])
+def test_finite_watch_retains_automatic_collection_cadence(monkeypatch, options, disabled, age, expected):
+    monkeypatch.setattr("sys.stdout", _Terminal())
+    monkeypatch.setattr("peerhub._console.enable_vt", lambda: False)
+    monkeypatch.setattr("peerhub.cli.store_select.report_missing_store", lambda *a, **kw: False)
+    monkeypatch.setattr("peerhub.extensions.monitor_read_model.render_monitor_frame", lambda *a, **kw: _frame([]))
+    monkeypatch.setattr(diag_quota, "quota_items", lambda *a, **kw: [] if age is None else [
+        {"kind": "quota", "subject_ref": "cc", "age_seconds": age}])
+    monkeypatch.setattr(quota_capture, "quota_refresh_lock", lambda db: nullcontext(True), raising=False)
+    monkeypatch.delenv("PEERHUB_MONITOR_PROBE", raising=False)
+    if disabled:
+        monkeypatch.setenv("PEERHUB_MONITOR_PROBE", "off")
+    calls = []
+    monkeypatch.setattr("peerhub.extensions.quota_capture.refresh_quota",
+                        lambda db, peers, **kw: calls.append((peers, kw)) or {"status": "OK"})
+    assert main(["--db", __file__, "monitor", "--group", "capacity", "--peers", "cc", "--cycles", "1", *options]) == 0
+    assert bool(calls) is expected
+
+
+def test_dispatch_skips_when_guard_is_busy_or_peer_refreshed(monkeypatch):
+    monkeypatch.setattr(monitor_refresh, "refresh_with_profile_pools", lambda *a: pytest.fail("unexpected refresh"))
+    attempts = []
+
+    def guard(db, *, wait):
+        attempts.append(wait)
+        return nullcontext(len(attempts) > 1)
+
+    monkeypatch.setattr(quota_capture, "quota_refresh_lock", guard)
+    freshness = iter([False, False, True, True])  # contention, then refreshed while acquiring the lock, then already fresh
+    monkeypatch.setattr(diag_quota, "has_recent_quota", lambda db, peer: next(freshness))
+    monitor_refresh.refresh_dispatch_quota(Path(__file__), "cc")
+    monitor_refresh.refresh_dispatch_quota(Path(__file__), "cc")
+    monitor_refresh.refresh_dispatch_quota(Path(__file__), "cc")
+    assert attempts == [False, False]
+    assert list(freshness) == []
+
+
+@pytest.mark.parametrize("rollups", [True, False])
+@pytest.mark.parametrize("age,latest_age,expected", [
+    (QUOTA_MAX_AGE_SECONDS, None, True),
+    (QUOTA_MAX_AGE_SECONDS + .000001, None, False),
+    (30, -1, False),
+    (30, 10, True),
+])
+def test_dispatch_freshness_reads_only_latest_quota_for_the_peer(monkeypatch, rollups, age, latest_age, expected):
+    from peerhub.extensions import diag, observation
+    from peerhub.extensions.observation_model import EvidenceState, Observation, epoch_to_iso
+
+    now = 1_800_000_000.0
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.executescript(observation._DDL)
+    if rollups:
+        for sql in observation._TRIGGERS:
+            conn.execute(sql)
+    else:
+        conn.execute("DROP TABLE observation_rollups")
+
+    def append(identifier, peer, kind, age_s):
+        observation.ObservationStore.append(conn, Observation(
+            observation_id=identifier, subject_ref=peer, kind=kind, source="test", state=EvidenceState.ERROR,
+            payload={"condition": "test_error"}, observed_at=epoch_to_iso(now - age_s)))
+
+    append("other-peer", "cx", "quota", 0)
+    append("other-kind", "cc", "account", 0)
+    append("quota", "cc", "quota", age)
+    if latest_age is not None:
+        append("newest-quota", "cc", "quota", latest_age)
+    monkeypatch.setattr(diag, "_default_factory", lambda _: conn)
+    monkeypatch.setattr(diag_quota, "quota_report", lambda *a, **kw: pytest.fail("built a quota report"))
+    assert diag_quota.has_recent_quota(__file__, "cc", read_at=now) is expected
+
+
+@pytest.mark.parametrize("failure", ["reader", "collector"])
+def test_dispatch_refresh_failure_is_quiet(monkeypatch, capsys, failure):
+    calls = []
+
+    def fail(*args, **kwargs):
+        calls.append(failure)
+        raise ValueError("invalid quota profile configuration")
+
+    monkeypatch.setattr(quota_capture, "quota_refresh_lock", lambda db, **kw: nullcontext(True))
+    monkeypatch.setattr(diag_quota, "has_recent_quota", fail if failure == "reader" else lambda *a: False)
+    monkeypatch.setattr(monitor_refresh, "refresh_with_profile_pools", fail)
+    monitor_refresh.refresh_dispatch_quota(Path(__file__), "cc")
+    assert calls == [failure]
+    assert capsys.readouterr() == ("", "")
+
+
+def test_dispatch_does_not_wait_for_a_blocked_collector(monkeypatch):
+    collecting, release, done = Event(), Event(), Event()
+
+    def collect(*args, **kwargs):
+        collecting.set()
+        release.wait(5)
+        done.set()
+
+    monkeypatch.setattr(quota_capture, "quota_refresh_lock", lambda db, **kw: nullcontext(True))
+    monkeypatch.setattr(diag_quota, "has_recent_quota", lambda *a: False)
+    monkeypatch.setattr(monitor_refresh, "refresh_with_profile_pools", collect)
+    try:
+        monitor_refresh.refresh_dispatch_quota(Path(__file__), "cc")
+        assert collecting.wait(1) and not done.is_set()
+    finally:
+        release.set()
+    assert done.wait(1)
+
+
+def test_live_watch_rechecks_after_acquiring_guard(monkeypatch):
+    from argparse import Namespace
+
+    readings = iter([[], [{"subject_ref": "cc", "age_seconds": 30}]])
+    monkeypatch.setattr(diag_quota, "quota_items", lambda *_: next(readings))
+    monkeypatch.setattr(quota_capture, "quota_refresh_lock", lambda db: nullcontext(True))
+    monkeypatch.setattr(monitor_refresh, "refresh_with_profile_pools", lambda *a, **kw: pytest.fail("duplicate refresh"))
+    assert monitor_refresh.refresh_monitor_quota(Namespace(db=__file__, peers=["cc"])) is None
+
+
+@pytest.mark.parametrize("command", [["monitor", "--snapshot", "--group", "capacity"],
+                                     ["diag", "quota"], ["diag"]])
+def test_snapshot_and_diag_never_refresh_on_a_tty(monkeypatch, command):
+    from peerhub.extensions.diag import DiagnosticReport, Section
+
+    terminal = _Terminal()
+    monkeypatch.setattr("sys.stdout", terminal)
+    monkeypatch.setattr("peerhub._console.enable_vt", lambda: False)
+    monkeypatch.setattr("peerhub.cli.store_select.report_missing_store", lambda *a, **kw: False)
+    monkeypatch.setattr("peerhub.extensions.monitor_read_model.render_monitor_frame", lambda *a, **kw: _frame([]))
+    monkeypatch.setattr("peerhub.extensions.quota_capture.refresh_quota", lambda *a, **kw: pytest.fail("refresh in reader"))
+    monkeypatch.setattr(quota_capture, "quota_refresh_lock", lambda *a: pytest.fail("lock in reader"))
+    rep = DiagnosticReport(status="OK", read_at=1_800_000_000, snapshot={}, sections={
+        "observations": Section("observations", "OK", {"items": []}),
+        "resource_pools": Section("resource_pools", "OK", {"pools": []}),
+    })
+    monkeypatch.setattr("peerhub.extensions.diag.ReadonlyDiag.render", lambda *a, **kw: rep)
+    assert main(["--db", __file__, *command]) == 0
+    expected = "Threats: unknown" if command == ["diag"] else "quota: no reading -> peerhub observation refresh"
+    assert expected in terminal.getvalue()
+
+
+def test_automatic_collection_retries_only_the_timed_out_peer(monkeypatch):
+    from peerhub.extensions.quota_probes.common import fail_closed
+    from peerhub.extensions.observation_model import EvidenceState
+
+    class Store:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def persist(self, obs):
+            pass
+
+    monkeypatch.setattr(quota_capture, "ObservationStore", Store)
+    monkeypatch.setattr(quota_capture, "_read_latest_facts_report", lambda store: None)
+    calls = []
+
+    def poll(ids, instance_id, profile_id, **options):
+        calls.append(instance_id)
+        timeout = instance_id == "cc"
+        return [fail_closed(ids, instance_id, profile_id, EvidenceState.ERROR if timeout else EvidenceState.ABSENT,
+                             1_800_000_000, 300, peer=instance_id,
+                             extra={"reason": "claude_usage_timeout"} if timeout else None)]
+
+    result = quota_capture.refresh_quota(__file__, ["cc", "cx"], pollers={"cc": poll, "cx": poll},
+                                         version_checker=lambda kind: None, retry_timeouts=True)
+    assert sorted(calls) == ["cc", "cc", "cx"]
+    assert [item["state"] for item in result["observations"]] == ["ERROR", "ABSENT"]
+
+
+@pytest.mark.parametrize("raised", [False, True])
+def test_busy_quota_timeout_has_a_scaled_deadline_and_a_display_reason(monkeypatch, raised):
+    from peerhub.cli.view import _probe_line
+    from peerhub.core.load_limits import BUSY_PROBE_TIMEOUT_FACTOR, CPU_BUSY_WARN_PCT, ResourceSample
+    from peerhub.extensions.observation_model import QUOTA_PROBE_LOAD_DELAY
+    from peerhub.extensions.quota_probes.common import fail_closed
+    from peerhub.extensions.observation_model import EvidenceState
+
+    class Store:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def persist(self, obs):
+            pass
+
+    monkeypatch.setattr(quota_capture, "ObservationStore", Store)
+    monkeypatch.setattr(quota_capture, "_read_latest_facts_report", lambda store: None)
+    deadlines = []
+
+    def poll(ids, instance_id, profile_id, *, deadline_sec, **options):
+        deadlines.append(deadline_sec)
+        if raised:
+            raise TimeoutError
+        return [fail_closed(ids, instance_id, profile_id, EvidenceState.ERROR, 1_800_000_000, 300,
+                             peer=instance_id, extra={"reason": "claude_usage_timeout"})]
+
+    result = quota_capture.refresh_quota(__file__, ["cc"], deadline_sec=10, pollers={"cc": poll},
+                                         version_checker=lambda kind: None,
+                                         resource_reader=lambda: ResourceSample(cpu_busy_pct=CPU_BUSY_WARN_PCT))
+    assert deadlines == [10 * BUSY_PROBE_TIMEOUT_FACTOR]
+    (observation,) = result["observations"]
+    assert observation["payload"]["reason"] == QUOTA_PROBE_LOAD_DELAY
+    assert "cc:delayed by load" in _probe_line([observation])
+    monitor_item = _reading(10, pool_ref=None, state="ERROR", reason=QUOTA_PROBE_LOAD_DELAY)
+    for expanded in (False, True):
+        screen = monitor_view.render_grouped_frame(_frame([monitor_item]), expand=expanded)
+        assert "cc probe delayed by load" in screen and "probe error" not in screen
+
+
+def test_pid_lock_reaps_dead_owner_and_bounds_wait_for_live_owner(tmp_path, monkeypatch):
+    from peerhub.core.workspace import store_scratch_dir
+
+    db = tmp_path / "custom.db"
+    lock_file = store_scratch_dir(db) / "quota-refresh.lock"
+    lock_file.parent.mkdir(parents=True)
+    lock_file.write_text(str(os.getpid()), encoding="ascii")
+    os.utime(lock_file, (1_700_000_000, 1_700_000_000))
+    monkeypatch.setattr(quota_capture, "QUOTA_LOCK_WAIT_SECONDS", .02)
+    with quota_capture.quota_refresh_lock(db) as locked:
+        assert not locked
+    monkeypatch.setattr("psutil.pid_exists", lambda pid: pid == os.getpid())
+    lock_file.write_text(str(os.getpid() + 1), encoding="ascii")
+    with quota_capture.quota_refresh_lock(db) as locked:
+        assert locked
+        assert lock_file.read_text(encoding="ascii") == str(os.getpid())
+        with quota_capture.quota_refresh_lock(db, wait=False) as second:
+            assert not second
+        with quota_capture.quota_refresh_lock(db) as second:
+            assert not second
+    with quota_capture.quota_refresh_lock(db) as locked:
+        assert locked
+
+
+@pytest.mark.parametrize("os_lock_acquired", [False, True])
+def test_nonblocking_guard_never_sleeps_for_os_lock_or_live_pid(monkeypatch, os_lock_acquired):
+    from time import monotonic
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    scratch = MagicMock()
+    scratch.__truediv__.return_value.open.return_value = io.BytesIO(b"123")
+    monkeypatch.setattr(quota_capture, "store_scratch_dir", lambda _: scratch)
+    monkeypatch.setattr(quota_capture, "_try_file_lock", lambda _: os_lock_acquired)
+    monkeypatch.setattr("psutil.pid_exists", lambda pid: pid == 123)
+    monkeypatch.setattr(quota_capture, "time", SimpleNamespace(monotonic=monotonic,
+                                                              sleep=lambda _: pytest.fail("dispatch polled the lock")))
+    with quota_capture.quota_refresh_lock(__file__, wait=False) as locked:
+        assert not locked

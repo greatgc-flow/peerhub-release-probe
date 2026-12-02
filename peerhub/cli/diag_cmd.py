@@ -1,0 +1,404 @@
+"""Read-only diagnostics commands."""
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from copy import copy
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
+
+from peerhub._exit_codes import DIAG_EXIT_BY_STATUS
+from peerhub.cli.output import emit
+from peerhub.cli.store_select import select_store
+from peerhub.cli.support import error_line
+from peerhub.core.schema_version import SchemaVersionError
+from peerhub.core.peer_kinds import TASK_CLASSES
+from peerhub.core.quota_policy import PLAN_MIN_CLASS_SAMPLES
+
+if TYPE_CHECKING:
+    from peerhub.cli.arguments import Subparsers
+
+
+class _DiagRunningHelpFormatter(argparse.HelpFormatter):
+    def add_argument(self, action: argparse.Action) -> None:
+        if "--limit" in action.option_strings:
+            # Resolve the fallback when rendering help so core commands need no extension import.
+            try:
+                from peerhub.extensions.diag_running import MAX_ROWS
+            except ImportError:
+                pass
+            else:
+                action = copy(action)
+                action.help = f"{action.help} By default, read up to {MAX_ROWS} rows."
+        super().add_argument(action)
+
+
+def register_diag_parser(subparsers: Subparsers) -> None:
+    diag_parser = subparsers.add_parser("diag", help="Read-only, low-token diagnostics for AI agents (humans use `peerhub monitor`)")
+    diag_parser.description = "Read-only, one-shot diagnostics for AI agents. Run `diag --plan` once per turn to size parallel work. Humans use `peerhub monitor`."
+    diag_parser.add_argument("--json", action="store_true")
+    diag_parser.add_argument("--plan", action="store_true",
+                             help="Decision facts from stored observations, in pool group, then profile id order. "
+                                  "Target to reset (%%/h) is JSON target_pct_per_hour. PACE(pp) is JSON pace_pt.")
+    diag_parser.add_argument("--class", dest="plan_class", choices=TASK_CLASSES,
+                             help=f"With --plan, show usable reply rates for this class at {PLAN_MIN_CLASS_SAMPLES} or more finished asks")
+    diag_parser.add_argument("--peer", dest="plan_peers", action="append", metavar="PEER",
+                             help="With --plan, show only these subjects (exact match, repeatable)")
+    diag_parser.add_argument("--observation-db", dest="plan_obs_db", metavar="PATH",
+                             help="With --plan, read observations from this other workspace database (read-only, never created). "
+                                  "Load still comes from the selected store.")
+    diag_parser.epilog = ("Examples: peerhub diag --plan | peerhub diag --json | peerhub monitor. "
+                          "Refresh a pool with peerhub observation refresh --peers <peer>.")
+    diag_sub = diag_parser.add_subparsers(dest="action", required=False)
+
+    d_health = diag_sub.add_parser("health", help="Inspect stream or store health (read-only)")
+    d_health.add_argument("--stream", default=None, dest="stream_id",
+                          help="Optional stream ID to inspect (default: inspects the store and a bounded stream sample)")
+    d_health.add_argument("--peer", dest="health_peer", default=None, metavar="PEER",
+                          help="With --stream: the peer whose session health to judge; unset: the stream's latest peer")
+    d_health.add_argument("--observation-db", dest="obs_db", default=None, metavar="PATH",
+                          help="Read the observations summary from this OTHER PeerHub workspace database (opened read-only, never created); "
+                               "default: the --db database. The stream part always comes from --db.")
+    d_health.epilog = "examples: peerhub diag health | peerhub diag health --stream s1"
+
+    d_quota = diag_sub.add_parser("quota", help="Show current quota/rate-limit evidence (read-only, never refreshes)",
+                                  description="Latest quota/rate_limit observation per peer/pool as Diag evaluates it "
+                                              "(MEASURED/STALE/ABSENT/ERROR/UNKNOWN/UNAVAILABLE). Missing evidence is UNKNOWN, never unlimited. "
+                                              "Exit: 0 ok, 4 storage fault/corrupt evidence, 5 database or observation tables unavailable, 6 schema version.")
+    d_quota.add_argument("--observation-db", dest="obs_db", default=None, metavar="PATH",
+                         help="Read observations from this OTHER PeerHub workspace database (opened read-only, never created); default: the --db database")
+    d_quota.add_argument("--peer", default=None, help="Only this peer (exact match, e.g. ag, cc, cx)")
+    d_quota.add_argument("--pool", default=None, help="Only this pool (exact match, e.g. quota:cx:X-7D)")
+    d_quota.add_argument("--max-age-seconds", type=_nonnegative_seconds, metavar="N",
+                         help="Show quota and rate-limit observations at most N seconds old (default: any age)")
+    d_quota.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    d_quota.epilog = "examples: peerhub --db ws.db diag quota --json | peerhub --db ws.db diag quota --pool P --observation-db other_ws.db"
+    d_readiness = diag_sub.add_parser(
+        "readiness",
+        help="Cached profile readiness (read-only; never probes)",
+        description=(
+            "Read-only check of cached profile readiness (never probes providers; delivery certainty only). "
+            "UNKNOWN and UNVERIFIED mean a check is uncached or stale, not that the profile is broken. "
+            "STATE: READY (cached criteria satisfied), UNVERIFIED (no cached terminal ask), "
+            "UNKNOWN (missing/stale quota or unresolved stream), EXHAUSTED (0% quota left before reset). "
+            "NEXT remediation: ok (ready to ask), facts (run `peerhub observation refresh`), "
+            "health (run `peerhub diag health --stream STREAM`), "
+            "refusal (inspect `peerhub diag quota`), consent (inspect execution policy), wait (wait for pool reset)."
+        ),
+    )
+    d_readiness.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    d_readiness.epilog = "examples: peerhub diag readiness | peerhub --db ws.db diag readiness --json"
+
+    d_permissions = diag_sub.add_parser(
+        "permissions",
+        help="Peer tool permissions (static read of each CLI's settings; never runs a provider)",
+        description=(
+            "Static check of the tool rules each peer CLI reads: agy command rules that can chain a second command or "
+            "read any path, a writable Codex sandbox with network, broad Claude allow rules that write or publish, and "
+            "whether this workspace is under agy trustedWorkspaces. Never runs a provider or edits a file. "
+            "Baselines and a live check per peer: docs/permissions.md."
+        ),
+    )
+    d_permissions.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    d_permissions.epilog = "examples: peerhub diag permissions | peerhub diag permissions --json"
+
+    d_running = diag_sub.add_parser("running", help="Lease-active asks (read-only; a lease is not proof a process is alive)",
+                                    formatter_class=_DiagRunningHelpFormatter,
+                                    description="Read-only. Deliveries whose claim lease has not expired and that are not acknowledged "
+                                                "(certainty NOT_STARTED or STARTED), read from the store only: no provider is contacted "
+                                                "and nothing is written or refreshed. A lease is not proof a process is alive; "
+                                                "elapsed time comes from recorded start evidence and is null without it. "
+                                                "Claims are matched to the workspace.generation file beside the database; without that file all generations match. "
+                                                "Rows are oldest first. Exit: 0 ok, 4 storage fault, 5 database unavailable, 6 schema version.")
+    d_running.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    d_running.add_argument("--peer", help="Only this peer (exact match, e.g. cx)")
+    d_running.add_argument("--limit", type=int, default=None, help="Maximum rows to read, 1 or more.")
+    d_running.epilog = "examples: peerhub diag running | peerhub --db ws.db diag running --json"
+
+    d_integrity = diag_sub.add_parser("integrity", help="Run the explicit full SQLite integrity check (read-only; may take time)")
+    d_integrity.epilog = "example: peerhub diag integrity"
+
+
+def _format_health_text(result: dict[str, Any], *, db: str, db_source: str, obs_db: str | None) -> str:
+    lines = [f"status: {result.get('status')}", f"store: {db} ({db_source})"]
+    if obs_db and obs_db != db:
+        lines.append(f"observation_store: {obs_db}")
+    if "stream_id" in result:
+        lines.append(f"stream_id: {result['stream_id']}")
+        if result.get("status") in ("OK", "PARTIAL"):
+            for key in ("title", "state", "revision", "head_position", "record_count"):
+                val = result.get(key)
+                lines.append(f"{key}: {'-' if val is None else val}")
+            members = cast(list[Any], result.get("members") or [])
+            lines.append(f"members: {', '.join(str(m) for m in members) if members else '-'}")
+            offsets = cast(dict[str, Any], result.get("offsets") or {})
+            lines.append("offsets: " + (", ".join(f"{k}={v}" for k, v in offsets.items()) if offsets else "-"))
+            if isinstance(result.get("health"), dict):
+                from peerhub.extensions.stream_health import health_line
+                lines.append(health_line(cast(dict[str, Any], result["health"])))
+            if ref := cast("dict[str, Any] | None", result.get("last_refusal")):
+                reset = f" reset={ref['reset_time']}" if ref.get("reset_time") else ""
+                lines.append(f"last_refusal: {ref.get('reason') or '-'} ({ref.get('task_outcome') or '-'}){reset}")
+    elif result.get("status") in ("OK", "PARTIAL"):
+        snap = cast(dict[str, Any], result.get("snapshot") or {})
+        lines.extend([
+            f"total_peers: {result.get('total_peers', 0)}",
+            f"total_streams: {result.get('total_streams', 0)}",
+            f"records_total: {'-' if snap.get('records_total') is None else snap.get('records_total')}",
+            f"observations_total: {'-' if snap.get('observations_total') is None else snap.get('observations_total')}",
+        ])
+        sample = cast(list[Any], result.get("stream_sample") or [])
+        lines.append(f"stream_sample: {', '.join(str(s) for s in sample) if sample else '-'}")
+    if result.get("error"):
+        lines.append(f"error: {result['error']}")
+    obs = cast(dict[str, Any], result.get("observations") or {})
+    by_state = cast(dict[str, Any], obs.get("by_state") or {})
+    states = " (" + ", ".join(f"{k}={v}" for k, v in by_state.items()) + ")" if by_state else ""
+    obs_err = f" error: {obs['error']}" if obs.get("error") else ""
+    lines.append(f"observations: {obs.get('status', 'UNKNOWN')} latest={obs.get('latest_total', 0)}{states}{obs_err}")
+    return "\n".join(lines)
+
+
+def _nonnegative_seconds(value: str) -> int:
+    message = "seconds must be a non-negative integer"
+    try:
+        seconds = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(message) from exc
+    if seconds < 0:
+        raise argparse.ArgumentTypeError(message)
+    return seconds
+
+
+def _diagnostic_profiles(catalog: list[dict[str, Any]] | None = None) -> tuple[dict[str, list[str]], dict[str, list[str]] | None]:
+    from peerhub.extensions.adapters.profiles import known_model_pools, list_profiles, profile_pool_mapping
+
+    pools_of_profile: dict[str, list[str]] = {}
+    profiles_by_pool: dict[str, list[str]] = {}
+    try:
+        profiles = list_profiles(Path.cwd(), include_pool_source=True, include_meta=True)
+        registry = known_model_pools(Path.cwd())
+    except Exception as exc:  # any broken profile config must not hide a healthy diagnostic report
+        print(f"Warning: profiles unavailable ({type(exc).__name__}); run peerhub profile check.", file=sys.stderr, flush=True)
+        return pools_of_profile, None  # #498: no profile map, so the scoped weekly cap follows pool refs
+    for profile in profiles:
+        name = str(profile["profile"])
+        refs, verified = profile_pool_mapping(profile["fields"], registry)
+        pools = [ref.rsplit(":", 1)[-1] for ref in refs]
+        if catalog is not None:
+            catalog.append({**profile, "mapped_pools": pools, "mapping": "verified" if verified else "unverified"})
+        pools_of_profile[name] = pools
+        for pool in pools:
+            profiles_by_pool.setdefault(pool, []).append(name)
+    for names in profiles_by_pool.values():
+        names.sort()
+    return pools_of_profile, profiles_by_pool
+
+
+def run_diag(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    if args.plan and args.action is not None:
+        parser.error("--plan applies to diag without a subcommand")
+    if not args.plan and (args.plan_peers is not None or args.plan_obs_db is not None):
+        parser.error("diag --peer and --observation-db require --plan")
+    if args.plan_class and not args.plan:
+        parser.error("diag --class requires --plan")
+    from peerhub.cli.store_select import env_override_note, report_missing_store
+    db_source = getattr(args, "db_source", None)
+    is_explicit = db_source in ("explicit", "env")
+    obs_db = select_store(args.plan_obs_db, use_env=False, discover=False).path if args.plan_obs_db else None
+    if args.action is None and report_missing_store(
+        obs_db or args.db, json_output=args.json, selected=is_explicit or obs_db is not None,
+        source="explicit" if obs_db is not None else db_source,
+    ):
+        return 5
+    try:
+        from peerhub.extensions.diag import ReadonlyDiag
+        from peerhub.extensions import diag_quota
+    except ImportError as e:
+        error_line("diag_unavailable", f"The diagnostics extension is unavailable ({e})", "peerhub guide")
+        return 5
+    store = {"path": str(Path(args.db).resolve()), "source": getattr(args, "db_source", "unknown")}  # #338: resolved
+    store_note = env_override_note(store["path"], store["source"])
+    if args.plan:  # #339: read-only, stored observations only (no refresh, no provider call)
+        from peerhub._console import FrameOutput
+        from peerhub.cli.ask_cmd import resolve_peer_kind
+        from peerhub.cli.view import render_plan
+        from peerhub.extensions.diag_read_model import plan_data
+        from peerhub.extensions.diag_running import sample_load
+
+        rep = diag_quota.read_quota_snapshot(obs_db or args.db, include_quota_samples=True)
+        peers = frozenset(args.plan_peers or ())
+        profile_kinds = frozenset(kind for peer in peers if (kind := resolve_peer_kind(args.db, peer, offline=True)))
+        from peerhub.extensions.adapters.profiles import DispatchConfigError, dispatch_exclusions, profile_config_paths
+        from peerhub.extensions.diag_read_model import plan_profile_facts
+        from peerhub.extensions.profile_stats import read_profile_stats
+
+        config_files = [
+            {"layer": layer, "path": str(path.absolute()), "exists": path.exists()}
+            for layer, path in profile_config_paths(Path.cwd())
+        ] if args.json else []
+        try:
+            exclusions = dispatch_exclusions()
+        except DispatchConfigError as exc:
+            if args.json:
+                emit({"status": "ERROR", "error": {"code": exc.code, "message": str(exc)},
+                      "config_files": config_files}, True)
+            error_line(exc.code, str(exc), "peerhub explain profile_config_error")
+            return exc.exit_code
+        catalog: list[dict[str, Any]] = []
+        pools_of_profile, profiles_by_pool = _diagnostic_profiles(catalog)
+        stats: list[dict[str, Any]] = []
+        if args.plan_class:
+            try:
+                stats = read_profile_stats(args.db, Path.cwd(), catalog, task_class=args.plan_class)
+            except (OSError, ValueError, sqlite3.Error, SchemaVersionError):
+                pass
+        profile_facts = plan_profile_facts(catalog, stats)
+        load = sample_load(args.db, pools_of_profile=pools_of_profile)
+        if args.json:
+            data = plan_data(rep, store, load, profiles_by_pool, peers=peers, profile_kinds=profile_kinds,
+                             profile_facts=profile_facts,
+                             exclusions={kind: list(map(str, paths)) for kind, paths in exclusions.items()},
+                             task_class=args.plan_class)
+            data["config_files"] = config_files
+            plan_output = json.dumps(data, separators=(",", ":"), ensure_ascii=True)
+        else:
+            plan_output = render_plan(rep, width=FrameOutput.width(), store_path=store["path"], store_source=store["source"],
+                                      store_note=store_note, load=load, profiles_by_pool=profiles_by_pool,
+                                      peers=peers, profile_kinds=profile_kinds,
+                                      separate_observation_store=obs_db is not None and obs_db != args.db,
+                                      unicode=(sys.stdout.encoding or "").lower().startswith("utf"),
+                                      profile_facts=profile_facts, excluded=frozenset(exclusions), task_class=args.plan_class)
+        print(plan_output, flush=True)
+        return 6 if rep.error and rep.error.startswith("SchemaVersionError") else 0 if rep.status == "OK" else 4
+    if args.action is None:
+        from peerhub._console import FrameOutput
+        from peerhub.cli.view import render_view
+        from peerhub.extensions.diag_read_model import dashboard_data
+
+        rep = ReadonlyDiag(args.db).render(["peers", "streams", "resource_pools", "observations"], include_quota_samples=True)
+        _, profiles_by_pool = _diagnostic_profiles()
+        if args.json:
+            data = dashboard_data(rep, profiles_by_pool=profiles_by_pool)
+            data["store_selection"] = store
+            print(json.dumps(data, indent=2, ensure_ascii=True), flush=True)
+        else:
+            print(render_view(rep, width=FrameOutput.width(), store_path=store["path"],
+                              store_source=store["source"], store_note=store_note, profiles_by_pool=profiles_by_pool), flush=True)
+        return (5 if not Path(args.db).is_file() else 6 if rep.error and rep.error.startswith("SchemaVersionError")
+                else 0 if rep.status == "OK" else 4)
+    if args.action == "permissions":  # static: reads the CLIs' settings files, no store, no provider
+        from peerhub.extensions.diag_permissions import format_permissions, permissions_report
+        rep = permissions_report()
+        print(json.dumps(rep, separators=(",", ":"), ensure_ascii=True) if args.json else format_permissions(rep))
+        return 0 if rep["status"] == "OK" else 4
+    if args.action == "readiness":
+        from peerhub.extensions.diag_readiness import format_readiness, readiness_report
+        from peerhub.cli.recovery_render import get_guidance
+        rep = readiness_report(args.db)
+        for profile in rep["profiles"]:
+            action = profile.pop("action")
+            stream = profile.pop("stream_id")
+            if action:
+                entry = get_guidance("ask_refusal" if action == "wait_reset" else
+                                     "ask_delivery_failed" if action == "inspect_facts" else action,
+                                     db_path=args.db, stream_id=stream)
+                if entry is not None:
+                    profile["next"] = {"code": action, "argv": entry.recover[0]["argv"]}
+        print(json.dumps(rep, separators=(",", ":"), ensure_ascii=True) if args.json else format_readiness(rep))
+        return DIAG_EXIT_BY_STATUS[rep["status"]]
+    if args.action == "running":  # pure reader: no CoreStore, no provider, no refresh
+        from peerhub._console import FrameOutput
+        from peerhub.extensions.diag_running import format_running, running_report
+        if not Path(args.db).is_file():
+            report_missing_store(args.db, json_output=args.json, selected=is_explicit, source=db_source)
+            return 5
+        rep = running_report(args.db, peer=args.peer, limit=args.limit)
+        print(json.dumps(rep, indent=2, ensure_ascii=True) if args.json else format_running(rep, width=FrameOutput.width()))
+        code = DIAG_EXIT_BY_STATUS[rep["status"]]
+        if code and not args.json:
+            error_line("diag_unavailable", str(rep["error"] or rep["status"]), "peerhub diag health")
+        return code
+    if args.action == "quota":  # pure reader: no CoreStore (it would create/migrate the database)
+        report_missing_store(args.obs_db or args.db, selected=is_explicit or bool(args.obs_db), source="explicit" if args.obs_db else db_source)
+        rep = diag_quota.quota_report(args.obs_db or args.db, peer=args.peer, pool=args.pool,
+                                     max_age_seconds=args.max_age_seconds)
+        code = {**DIAG_EXIT_BY_STATUS, "PARTIAL": 4}[rep["status"]]
+        print(json.dumps(rep, indent=2, ensure_ascii=True) if args.json else
+              diag_quota.format_quota_table(rep, max_age_seconds=args.max_age_seconds))
+        if code and Path(args.obs_db or args.db).is_file():
+            error_line("diag_unavailable", str(rep.get("error") or rep["status"]), "peerhub observation refresh")
+        return code
+    if args.action == "integrity":
+        if not Path(args.db).is_file():
+            report_missing_store(args.db, selected=is_explicit, source=db_source)
+            result = {"status": "UNAVAILABLE", "error": f"database not found: {args.db}"}
+            if args.json:
+                emit(result, True)
+            return 5
+        try:
+            from peerhub.extensions.diag import integrity_check
+            result = integrity_check(args.db)
+        except SchemaVersionError as exc:
+            result = {"status": "SCHEMA_VERSION_ERROR", "error": str(exc)}
+            emit(result, args.json)
+            error_line("schema_version_error", str(exc), "peerhub guide")
+            return 6
+        except sqlite3.Error as exc:
+            result = {"status": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
+            emit(result, args.json)
+            error_line("storage_corrupt", str(result["error"]), "peerhub diag health")
+            return 4
+        emit(result, args.json)
+        return 0 if result["status"] == "OK" else 4
+    if args.action == "health":  # pure reader as well: never CoreStore (no create, no migration of a missing/old --db)
+        if not Path(args.db).is_file():
+            report_missing_store(args.db, selected=is_explicit, source=db_source)
+            result: dict[str, object] = {"status": "UNAVAILABLE", "stream_id": args.stream_id, "error": f"database not found: {args.db}"}
+            if args.json:
+                emit(result, True)
+            return 5
+        diag = ReadonlyDiag(args.db)
+        if args.stream_id:
+            result = diag.inspect_stream_health(args.stream_id)
+            if result.get("status") == "OK":  # #522: verdict, reasons, action and the facts of the stream's session
+                from peerhub.extensions.stream_health import stream_health
+                result["health"] = stream_health(args.db, args.stream_id, peer=getattr(args, "health_peer", None))
+        else:
+            rep = diag.render(["peers", "streams", "resource_pools", "observations"])
+            if rep.status == "FAILED":
+                result = {"status": "ERROR", "error": rep.error}
+            else:
+                streams_sec = rep.sections.get("streams")
+                streams_data: list[dict[str, Any]] = streams_sec.data.get("streams", []) if streams_sec and streams_sec.status == "OK" else []
+                peers_sec = rep.sections.get("peers")
+                peers_data: list[dict[str, Any]] = peers_sec.data.get("peers", []) if peers_sec and peers_sec.status == "OK" else []
+                result = {
+                    "schema_version": "2.0",
+                    "status": rep.status,
+                    "store": args.db,
+                    "store_selection": {"path": args.db, "source": getattr(args, "db_source", "unknown")},
+                    "snapshot": rep.snapshot,
+                    "total_peers": len(peers_data),
+                    "total_streams": len(streams_data),
+                    "stream_sample": [s["stream_id"] for s in streams_data[:5]],
+                }
+        result["observations"] = diag_quota.observations_summary(args.obs_db or args.db)
+        if args.obs_db is not None and result["observations"]["status"] != "OK" and result.get("status") == "OK":
+            result["status"] = "PARTIAL"
+        result["schema_version"] = "2.0"
+        emit(result, True) if args.json else print(_format_health_text(
+            result, db=args.db, db_source=getattr(args, "db_source", "unknown"), obs_db=args.obs_db))
+        if str(result.get("error", "")).startswith("SchemaVersionError"):
+            error_line("schema_version_error", f"SCHEMA VERSION ERROR: {result['error']}", "peerhub guide")
+            return 6
+        if result.get("status") == "NOT_FOUND":
+            error_line("stream_not_found", "The selected stream does not exist", "peerhub stream list")
+            return 1
+        if result.get("status") in ("ERROR", "PARTIAL"):
+            error_line("diag_unavailable", str(result.get("error") or result["status"]), "peerhub diag quota")
+            return 4
+        return 0
+    return 0

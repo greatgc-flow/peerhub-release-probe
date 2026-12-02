@@ -1,0 +1,1980 @@
+# Changelog
+
+All notable changes to PeerHub are recorded here, following
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+PeerHub remains on 0.x; breaking changes are called out explicitly.
+Historical entries are reconstructed from Git tags, commit subjects and PR titles;
+they do not claim new validation or publication evidence.
+
+## [Unreleased]
+
+- Report sanitized ag tool denials alongside delivered replies in JSON and text, including on replay, and update guidance for empty replies with denials (#537).
+- Require the release SHA on the first-parent history of `origin/main` and accept candidate CI evidence only from `main`.
+- Discover the nearest workspace model config from subfolders and linked worktrees, enforce its dispatch exclusions, and show the config paths and existence in `diag --plan --json` (#533).
+
+## [0.30.3] - 2026-12-03
+
+- `render_model_profiles --check` compares content, not line endings, so a Windows CRLF checkout is not reported stale; generated profile views are pinned to LF in `.gitattributes`.
+- Prose-only PRs run the documentation tests (selected from the test sources) instead of no tests; a pending-quota probe needs CLI identity and version; read-only option probes drop the writable-sandbox flag; duplicate-release errors include the recorded ID; repeated global profile assignments still report workspace shadowing.
+- Review fixes: `release_flow` never sends a second draft POST after a create whose response was lost; a known Codex effort mismatch wins over a quota refusal in `model_ping`; rollback requires receipts from the same plan revision; PRs touching `docs/model-profiles/` or `docs/lessons.md` run the full Windows suite. Tests no longer read the owner's config home.
+- Add the 2026-12-03 loop review (`docs/design/loop-review-2026-12-03.md`), the stalled-draft release intake rule, Claude Code plan-mode guidance in `docs/collaboration.md`, and outcome marking at issue triage.
+- Temporarily narrow supported platforms to Windows with Python 3.14 and 3.15 (#541); candidate source and built-distribution cells report the 25 slowest tests.
+- Let monitor read quota-only stores (empty sessions, execution and coverage instead of an error) while a damaged initialized bridge still reports a read error; pin quota precision across refresh text, store, plan JSON and monitor.
+- `release_flow` records the created release ID and verifies the draft by ID; fresh runs and resumes look up existing releases through the REST list, the tag endpoint and GraphQL, and stop with the IDs when two releases carry the tag, so a lagging releases list can no longer cause a duplicate draft (#556).
+- Release PRs merge once the light PR CI reports `ci-pass`, as the `main-ci-pass` ruleset requires (corrects the 0.30.2 wording).
+- Document the target release tracks and gates, including local profile refresh and promotion to packaged defaults.
+- Add named CLI launch options with workspace and global overrides, per-attempt evidence, and option cohorts in profile stats JSON. Default to Claude without Chrome and Codex without analytics or writable-sandbox network. Gate the remaining options on lead verification.
+- Accept repeatable `--add-dir` roots on Claude and Antigravity asks, including both Antigravity transports.
+- Record structured CLI binding probe attempts and distinguish confirmed selection with a quota refusal from a delivered PONG (#554).
+- Add verified local profile refresh plans with atomic apply, guarded rollback and separate local and packaged version evidence in `profile check`.
+- Generate packaged binding and live-check tables from defaults and probe evidence and check them against dated observations in the profile suite.
+- Disclose capped latest-session samples in monitor PEERS for non-provider peers.
+- Show recorded context estimates in monitor PEERS for sessions under non-provider peer IDs.
+- Cite the benchmark README that contains the patch-review paper in `cc.deepthink` card evidence.
+- Make the account environment tests exercise the documented removal of inherited peer and stream markers.
+
+## [0.30.2] - 2026-12-02
+
+- Release PRs merge on a green local full suite and pyright; candidate CI on the merged SHA is the hosted gate before publishing (CONTRIBUTING). Mechanical follow-ups go to a fresh `effort` or `standard` lane, never a reused `deepthink` stream (docs/collaboration.md).
+- Use at most one opt-in top-tier seat for hard analysis, design or review when the usual stage tier falls short (defaults revision `2026-12-02.7`). The release bar uses two reviews of the change from different model families, with a mean score of at least 80 and no functional defects.
+- Record the December 2 lead pings for nine revised or restored CLI bindings. The agy log confirmed Opus Medium selection, and its PONG is pending after a 3P quota refusal. [Binding evidence](docs/model-profiles/live-check-2026-12-02.md#packaged-binding-evidence)
+- Apply the 2026-12-02 qualitative binding decisions (defaults revision `2026-12-02.6`). `ag.standard` and `ag.effort` use Hydrogen Low and Medium, `ag.deepthink` uses Neon Medium, and `ag.neon` stays available at Neon High. `ag.opus` uses Opus 5.5 Medium on 3P. `cx.effort`, `cx.astra`, `cc.effort` and `cc.fable` use medium effort, and `cc.standard` uses Haiku 5.5 low. `cx.deepthink` keeps its high override. See [binding evidence and pending probes](docs/model-profiles/live-check-2026-12-02.md#packaged-binding-evidence).
+- Count normalized provider input, including Claude cache reads and writes, in profile stats and monitor's usable-reply cost.
+- Omit non-provider peers from the monitor's quota rows and keep provider aliases separated from the quota label.
+- Fix readiness percent help, alias usage in `peer show --help`, the monitor coverage footer and the diagnostic LEFT-bar header.
+- Compare monitor and profile-check CLI versions using the same executable-keyed cache. An unavailable version is unknown, and old quota snapshots cannot raise a current version-drift alert.
+- Hold stale quota headroom for refresh in `diag --plan`. Report unknown exhaustion timing as JSON `null`.
+- Give a copyable next command when `update` needs a mode or a subcommand choice is invalid.
+- Set `cc.deepthink` to Opus 5.5 medium (defaults revision `2026-12-02.4`). Stage 1 medium and high found all 18 defects at 1.52k and 1.85k output tokens per review. [Shen et al.](https://arxiv.org/abs/2611.33639) found medium non-inferior within their patch-review margin at 20% lower cost.
+- Keep monitor snapshots responsive on large stores by looking up one predecessor per quota source for early-restart detection (#546).
+- Update native resume and account isolation tests for the current discovery probe and per-turn launch switches.
+- Cover the `profile check` failure code, clean summary and `--offline` behavior in the CLI contract tests.
+- Add the profile change checklist and package gates for binding evidence, top-tier seats, pools, retirements and seat diversity. `profile check` reports CLI version drift, effort support and fallbacks, exits 1 on confirmed failures and supports `--offline`.
+- Share provider `--version` results across processes by executable identity and wait five minutes before retrying a timed-out version probe.
+- Apply per-turn CLI switches to asks and model pings. Claude Code disables background tasks (#545), auto memory, configured MCP connectors and slash commands. Codex disables apps, plugins, browser use, computer use, image generation and tool suggestions. Antigravity disables slash-command expansion on both transports.
+- Launch every provider CLI with its self-update switched off (R-cli-no-self-update): cc gets `DISABLE_AUTOUPDATER=1`, ag `AGY_CLI_DISABLE_AUTO_UPDATE=1` and cx `-c check_for_update_on_startup=false` on every ask, discover and transport probe, version and catalog read, quota and account probe and `tools.model_ping`; each adapter states its switch as `ProviderSpec.launch_env` or `launch_args`. `peerhub update` and the owner's own CLI sessions are untouched, and nothing is written to a user config.
+- Read agy model selections from both 1.5.21 and 1.5.22 logs and record agy 1.5.22 in the packaged observed versions.
+- Add a three-task review benchmark for comparing reasoning efforts, with an offline grader and checks for the seeded defects and decoys (#551).
+- Set the packaged `cx.deepthink` effort to `high` (defaults revision `2026-12-02.3`). On 2026-12-02, high and xhigh each found all 40 seeded defects in the [stage 2 pilot](docs/benchmarks/effort-review-2026-12-02/README.md#stage-2-pilot), averaging 3.0k and 5.5k output tokens per review, respectively. Use `--effort xhigh` after a verified miss at high (#551).
+- Settle a cx content-filter refusal as `not_executed` (`content_filter`) when the nonzero exit has complete stdout with no events beyond thread setup. The batch cause names the filter. Turn or item events keep the result uncertain.
+- Skip the cc `system/init` event when choosing a nonzero-exit excerpt so the failure text is visible (#550).
+- Settle cc, cx and ag limits that recorded as uncertain as `not_executed`: the cc account rate limit, monthly spend limit and per-model limit (`usage_limit`), the cx `model is not supported ... ChatGPT account` refusal (`invalid_model`) and a cx `Selected model is at capacity` retry notice (new reason `model_capacity`). A refusal text after a tool step stays uncertain.
+- Deliver a cx run that completes after a `Reconnecting... n/m (...)` retry notice instead of discarding it as `unparseable cx output`; a notice that ends the run reports `cx stopped: the provider connection broke ...`.
+- Name the cause of a provider transport break or content stop (http2 GOAWAY, "The stream was interrupted", the output token limit, the safety filter) before the provider text instead of `unparseable ag output`; the adapter owns the wording through `ProviderSpec.stop_cause` and `retry_notice`.
+- Settle an ag stream limit as `not_executed` when the terminal event names none but the first stderr line does (`Third-party quota reached`), and when agy exits nonzero with no stdout at all; the argv transport stays uncertain. Reworked test_19 c and d, test_17a and test_20 17a to the new rule.
+- Report a slow agy `--version` or `--help` probe with its wait and the way out, and a missing workspace as `workspace is not a directory (...)` instead of `could not start (NotADirectoryError ...)`.
+- Tell headless cc runs that the working directory is already the workspace and that a command starting with `cd` is denied by the allow rules (about 100 recorded denials in 3 days).
+- Move `ag.deepthink` from the 3P pool to the Gemini pool. The Hydrogen Medium binding tested during the candidate answered the 2026-12-02 ping and scored 98/100 in 58 s in one hard benchmark run. The final binding is Neon Medium, and Hydrogen Medium ships as `ag.effort`. [Live check and binding evidence](docs/model-profiles/live-check-2026-12-02.md) · [Hard benchmark results](docs/benchmarks/profiles-hard-2026-11-10/runs/results.txt)
+- **Retired:** the `ag.carbon` profile. Usage stats on 2026-12-02: 62% OK overall, 0% on implementation, review P50 16 min 12 s, 3-4M input tokens per ask; its hard score (100/100) equals `ag.hydrogen` High at about six times the time. The Carbon slugs stay listed in `exact_model_pools`; pass `--model gemini-4-carbon-medium` to use one explicitly.
+- Add `ag.sonnet` and `ag.opus` at medium on the 3P pool (`3P-5H`, `3P-7D`, unverified mapping). The PONGs are pending after the 3P quota block on 2026-12-02. Pair these seats with a different model family in the same batch. [Catalog evidence](docs/model-profiles/live-check-2026-12-02.md#3p-catalog-claude-through-agy)
+- `diag readiness` text lists up to 15 profiles (was 14) so every packaged CLI profile fits; the monitor family-cell test no longer pins a second profile name beside the models.toml overlay.
+- The `cc.deepthink` card specifies design review and hard debugging. The `cx.standard` card adds code writing to `avoid_for` (hard benchmark 34/100, arithmetic 0/4).
+- `profile check` names why a model catalog is `UNKNOWN`: JSON `catalog_failures` and the text `PARTIAL` line give `CLI not found`, `no answer in 30s`, `exit N`, `no model rows` or the error type per peer. The catalog read waits 30 s (was 15 s) because `agy models` fetches the list over the network, and reads `agy models` rows from stderr when stdout has none. A test pins the printed shape (`Fetching available models...`, then `<id>\t<label>` rows).
+- Model profiles: Codex CLI 0.173.0 measured (catalog and binding pings for every cx profile); observed versions are Claude Code 2.1.334, agy 1.5.21, Codex 0.173.0.
+
+- Resolve `diag --plan --peer` aliases and registered IDs for workspace exclusions, unknown pools and profile cards while keeping observations scoped to the requested subject (#533).
+- Pin the plan's LEFT-step legend wrapping to the requested width (#533).
+- Report locked and corrupt dispatch-policy stores during `batch run` preflight as `storage_busy` and `storage_corrupt`, both exit 4 (#533).
+- Require confirmed process cleanup before previewing or applying an operator abandon, including after a claim expires or is superseded (#533).
+- Report an unavailable workspace generation marker during abandon, including when it disappears after preview (#533).
+- Keep ask-time HEAD inspection subprocess-free and treat an unreadable Git workspace marker as unavailable evidence (#533).
+- Cover replay of an operator closure committed between ask preflight and claim acquisition (#533).
+- Isolate the REL-005 marker-selection pytest from inherited plugins, options and conftest files (#533).
+- Show reset-credit counts, nearest expiry and the observed reset rule in `diag --plan`, with exact expiry timestamps in bare diagnostics and both monitor layouts (#546).
+- Show the latest early quota restart per pool for 24 hours in the plan, bare diagnostics and both monitor layouts. Filter scheduled rollovers, timestamp jitter and rolling idle estimates (#546).
+- Attribute early restarts to a credit drop across the surrounding quota captures, allowing for probe ordering (#546).
+- Tests: every fake CLI that exits on malformed output, a refusal or a bare result now drains its stdin first (`drain_stdin`), so the prompt write can no longer race the exit; a regression test pins the race with an oversized prompt (#539).
+- State in the cx profile card, the `cc-allow-rules` lesson and `docs/adapters/cx.md` that `git clone` fails in the cx Windows sandbox (`sh.exe` `CreateFileMapping` access denied), so fresh-clone, installer and hook checks stay UNKNOWN in cx until they run where the clone works; the lesson is marked 0.30.2 with #547 in its metadata, and the text prescribes no seat (#547).
+- Settle an agy launch refused for an unknown model as `not_executed` (reason `invalid_model`) instead of `uncertain`, on the stream and argv transports, when agy exits non-zero before opening a conversation and its first stderr line echoes the model PeerHub passed. The stream stays usable (#536).
+- An ask refused by a blocked stream names the blocking record and its stored cause, and points to `peerhub diag health --stream` and a new, unique stream for new work (#536).
+- agy invalid-model refusal: only empty stdout or an explicit `{"event":"error","message":...}` startup-error shape can prove that no conversation began; a parsable response or any other JSON shape stays on the normal path and never raises `TypeError` (#536).
+- A reset credit that expires is no longer reported as `credit_used`: a count drop needs a stored credit that was `available` and then disappeared or changed status before its expiry. Early-restart causes read `zero available in both captures` (0 and 0) and `count fell, no redemption seen` (#546).
+- Compare early-restart captures per source, so another source reporting in between no longer hides a restart (#546).
+- Decoded provider error summaries get the same redact, strip, redact sequence as stderr before they are stored or truncated; their 200-character limit is `common.TERMINAL_SUMMARY_CHARS`.
+- Store the cc background-request cause with the `no_terminal` evidence, so the blocked-stream receipt names it; the receipt reads older records from their timeout payload, survives unreadable evidence detail, and builds its health command from argv with the selected `--db` and a shell-quoted stream id (#536, #545).
+- One `CAUSE_CHARS` (`peerhub.core.text`) bounds the blocked-stream receipt and the batch row cause.
+- An unterminated OSC or DCS control string now ends at its line instead of swallowing the text that follows.
+- Account-qualified pool names lead with the peer (`cx first:X-7D`) whenever the pool name appears for more than one peer, in the rows and in the LEFT step legend.
+- `diag --plan --peer ALIAS` keeps the `unknown` reset-credit row of a configured family selected by its alias.
+- Tests: the recovery inventory drives `storage_busy`; the 0.30.1 snapshots and the guidance reference follow #546's absolute credit expiry.
+
+- Show a failed delivery's cause: the ask error carries the bridge's adapter text, and the batch row has a bounded `cause` (#544).
+- Stop the monitor reading a failed ask as `unsure`: `workspace_head` evidence is bookkeeping (#544).
+- Give every alert a stable `id` (`code:ask-or-subject`) and an alert about an ask its `ask` (activity rows in JSON gain `ask` too); `monitor open` resolves an alert id and says a bare code like `a1` is not one (#544).
+- Decide batch workspace overlap from adapter facts, not provider names: every spec states `workspace_access` and `read_only_isolation`. A read-only task counts as a writer unless its provider has an OS sandbox (cx) or the task sets `"overlap": "read"`. cc now counts as a writer by default like ag (#544).
+- Tell headless cc runs to stay in the foreground (`--append-system-prompt`) and name an uncertain end after a background task (#545).
+- Add the `R-adapter-boundary` ratchet: an AST test with a shrink-only allowlist of provider branches in shared code; move the Windows executable names, the vendor session source and the billing signature into the specs, and `required_quota_pools` iterates `QUOTA_CAPABLE_PEERS`.
+- Round-5 review fixes: classify PACE (plan action, band) on the exact decimal of the stored reserve (`PaceValue`), so 0.19999999999999998 left at 90% elapsed holds; JSON and display keep the float.
+- Name a headless cc run's background request on every uncertain end (nonzero exit, wall-clock and silence timeout, drain, parser failure) and reword it as a request that may have been denied; the detection moves behind `ProviderSpec.requests_background_task`.
+- Give a batch row only its own record's cause: a row waiting on an earlier record names that record instead of its adapter text; API tasks take no part in workspace overlap checks.
+- Strip every terminal control sequence (C0, C1 CSI, OSC, DCS) from batch causes, adapter stderr excerpts and model catalog slugs with one shared sanitiser (`strip_terminal_controls`).
+- Name two accounts of one peer and pool in the `LEFT step` legend by their pool ref; `monitor open <alert id>` reads the activity and capacity groups, so a non-ask alert says it names no ask.
+- Confirmation-round fixes: a terminated cc delivery keeps the background-request cause; the displayed PACE uses the same exact value as the decision (`PaceValue` moves to `core/quota_policy`), so a hold never prints -10.00; adapter stderr excerpts redact a registered prompt on the original text, then strip controls, then redact again, then truncate.
+- Show two accounts of one peer and pool by the same `account:pool` name in the plan rows, both monitor tables and the `LEFT step` legend; `PEERHUB_RATCHET_FREEZE=init` is refused once an allowlist exists, and no freeze mode raises a count or the escape budget.
+- Extend the `R-adapter-boundary` ratchet to typed constants, constant collections, comparisons against them and imports of per-provider modules; the freeze helper treats an absent key as 0 and never raises the escape budget.
+
+- Render oversized lead context counts safely in compact and expanded monitor.
+- Base measured quota exhaustion on the observed reserve, preserving positive values below display precision.
+- Match whole agy model tokens in model pings and report skipped API profiles once.
+- Report empty and header-only installed model catalogs as UNKNOWN.
+- Use one unpadded LEFT format in text and preserve quota precision in JSON.
+- Capture whole-percent quota resolution for Claude and Codex, expose it in plan JSON, and label it in plan text and monitor.
+- Add opt-in `ag.hydrogen` with an unverified G-pool mapping and archive its hard benchmark reply.
+- Refresh verified CLI profile dates and versions from the 2026-12-02 pings and record the unavailable `ag.deepthink` ping.
+- Cite the evidence for short-vote guidance on `ag.effort` and name the tested model versions on the Codex cards.
+- Label the G quota family `gemini` and refresh monitor examples and fixtures.
+- Rename the parallel-quota lesson to reflect decision order and point batch guidance to the named plan thresholds.
+- Compute the used share, PACE and PACE gaps on exact decimals so a value on a plan threshold (70% left at 40% elapsed) no longer flips its band; keep displayed PACE on the decision's side of each threshold.
+- Cap a scoped child by comparing stored fractions, so a parent that is lower by one float step still caps it and supplies its step.
+- Qualify the LEFT step legend with the peer when a pool name is shown for more than one peer, in plan and monitor.
+- Fail the agy model ping on any second differing `selected model` line, and fail `--peer P` when no profile of P can run.
+- Omit the derived full-use value from backtest JSON when a positive reserve is stored and report the reserve instead.
+- Strip every terminal CSI sequence from installed-model catalog slugs.
+- Record the adverse regex benchmark on the `ag.hydrogen` card.
+- Align adapter and command documentation with the Carbon pool evidence, UNKNOWN catalog status and JSON precision.
+- Compute Claude and Codex reserves from decimal percentages before float conversion.
+- Expose effective LEFT and its reporting step in plan JSON, and attribute capped readings to their source in text.
+- Wrap the monitor's LEFT step legend within the frame's width and height budget.
+- Compare PACE to plan thresholds at full precision.
+- Require explicit, unambiguous agy model selection evidence for a passing model ping.
+- Validate agy catalog slugs before treating catalog evidence as measured.
+- Use the stored reserve to distinguish exhaustion from tiny positive quota in reports and backtests.
+- List quota reporting steps by displayed pool and update the legend as the monitor frame shrinks.
+- Preserve reported quota steps and relative resets in dashboard JSON.
+- Omit plan step legend entries for pools whose LEFT cell shows no value (reset, unknown or n/a).
+- Omit derived full usage for positive reserves, label elapsed estimates in bare diag, and keep report decisions and JSON metrics unrounded.
+- Show the capped context percentage in expanded monitor when context counts cannot be displayed.
+- Skip profiles without pinned models in model pings and fail explicit selections with zero runnable targets.
+- Normalize catalog slugs and ignore headers, separator rows and blank entries.
+- Align retained-measurement tests with the unpadded LEFT format.
+- Consolidate quota precision and profile evidence requirements while preserving their regression pins.
+
+## [0.30.1] - 2026-12-01
+
+### Changed
+
+- Refresh the CLI profile catalog against [live model and effort checks](docs/model-profiles/live-check-2026-12-01.md). The packaged `ag.standard` and `ag.effort` profiles use Neon Low and Medium. The packaged `ag.argon` profile and stale direct model entries are retired. Choose `ag.neon` or `ag.carbon` explicitly. Orchestrator (Argon) remains a separate model selection (#536).
+
+### Fixed
+
+- `profile check` reports unavailable model catalogs as `UNKNOWN` instead of showing an all-clear. The model ping tool forwards `--effort` to agy (#536).
+- `monitor abandon` reports a missing workspace generation marker and leaves the store alone (#533).
+
+- Cap lead context tokens before percentage conversion so an oversized transcript count cannot hide the folder's lead sessions.
+- Preserve observed and derived numeric precision in AI-facing quota, plan, monitor, activity, resource and context JSON. Numeric fields retain their names and units, but may now contain more fractional digits.
+- Compare minimum reserves without display rounding; preserve tiny positive quotas and parent/child effective reserves. Monitor and diagnostic text show up to two decimal places for remaining quota, with `<0.01%` for a positive reserve below the visible precision.
+- Recover precise context percentages from validated token and window counts without changing the persisted receipt format. Keep provider resolution, decision thresholds, database schema and CLI options unchanged.
+
+## [0.30.0] - 2026-12-01
+
+Breaking: `diag --plan` text is now a decision view (policy, then freshness, then eligible pools with profile cards; stale numbers withheld); its JSON keeps the earlier pool fields and adds decision groups. `ask` and `batch run` refuse peers excluded by `[dispatch] exclude_peers` (exit 2, `dispatch_excluded`).
+
+### Added
+
+- `ask` enforces `[dispatch] exclude_peers` across global, caller and target workspace configuration before storing a prompt. The refusal names each source file and applies to registered aliases of the excluded adapter kind.
+- `batch run` checks every task's dispatch policy before launching the first worker. An excluded task refuses the batch with exit 2 and adds no failed asks.
+- `ask` and `batch run` report stale pool readings for selected profiles in one stderr warning with a scoped refresh command.
+- Document the usage and feedback loop for owner policy, dispatch, outcome marks and release feedback.
+- `monitor abandon` previews a stranded STARTED ask and workspace evidence. Operators can record its cause and keep or cancel queued prompts without replay. Stream health prints the scoped preview command (#530).
+
+### Changed
+
+- `diag --plan` groups pools and profile cards by id, labels unverified mappings and shows class-specific usable rates when enough finished asks exist. JSON retains the pool facts and adds decision groups, exclusions, cards and class evidence.
+- Plan output separates exclusion, rest, stale and unavailable pools, names limiting parents in full, and labels exhaustion, reset and target-to-reset rate.
+- `profile list` and both monitor layouts identify owner-excluded peers. Profile aliases identify the shared model and changed effort.
+- Quota output labels stale and historical readings and gives scoped refresh commands. Plan load counts asks owned by another caller once across pools.
+- Readiness distinguishes a successful cache read from ready profiles and uses the same next actions as help.
+- Monitor identifies the caller, lease and provider liveness evidence, packaged defaults, and units and denominators for execution and telemetry.
+- Ask and batch help clarify independent streams, post-write path checks, empty target folders and maximum concurrency. The manifest example uses placeholders.
+- Profile stats identifies its token basis. Account list distinguishes explicit bindings from packaged defaults.
+- Library and CLI asks enforce exclusions at adapter resolution. The guidance reference includes the dispatch refusal.
+- Use neutral examples and capability-based routing in help, the shorter guide and collaboration lessons.
+- Explain when to refresh evidence, how to use 7D PACE among eligible pools, and when to mark discarded replies.
+
+### Fixed
+
+- Plan load again shows in-flight asks per pool alongside the distinct active ask count, ownership and free RAM.
+- Rest pools show effective LEFT, and the plan names each limiting parent once by its pool name.
+- Monitor refresh hints list last-observed pools only when they have a quota measurement.
+- Dispatch policy works with the optional account extension disabled on an M1 store.
+- `monitor abandon` help describes the stream selector and the default preview.
+- Bare `peerhub update` names both modes and exits with status 2.
+- Release flow reclaims a lock left by one dead release PID when no live gate runs; a recorded gate PID, an unreadable lock or a running live gate still refuses with a manual-check hint (#532).
+
+## [0.29.2] - 2026-11-30
+
+### Changed
+
+- `peerhub guide` is current again: consequential votes are two families in one fresh command (`batch run --prompt-file F --to cx:cx.astra --to ag:ag.argon ...`), a manifest only for different prompts or repository access, and one line on `OK%` and marking only unusable replies. A test parses every backticked guide command with the current CLI, so the next drift fails.
+- Lessons from a downstream project's peer log folded into `ag-recipe` (a seat's self-composed helper command empties the reply; diagnose from the brain transcript), `independent-peer-votes` (re-vote on a fresh stream with the diff and the previous findings: 16k instead of 177k), `cc-allow-rules` (cx sandbox: bash wrappers and 0o700 temp folders fail) and `store-and-upgrade` (probe a lane write after an upgrade); `explain lessons --since 0.29.1` lists them.
+- Monitor: the pool bar grows to 24 cells at its middle stage (was 16) and, in the rich view, draws its filled edge in eighths of a cell with the fill in the pace colour, a bright tick and a dim track; LEFT, `min quota` and the soonest-exhaust line show one decimal (`12.1%`); `diag --plan` keeps whole percent.
+- Monitor and `diag --plan`: a usable line per profile over 24 hours (usable rate, failed over finished asks, input per usable reply) for routing the next ask by cost per usable reply.
+- Monitor `--expand`: SESSIONS and USAGE are summarized per peer with the three most-used and heaviest sessions (the full list stays in `--json`), and the outcome syntax prints once below RECENT; about 160 lines instead of 371 on the shared store.
+- The plain-golden regeneration script takes `--all` for a deliberate view change.
+- Monitor: the pool bar is the highest-priority POOLS and QUOTA column. One declaration (`POOL_WIDTH_PRIORITY`) orders the width claims, so a narrowing terminal drops the most static facts first (FAMILY and its `use first` hint, AGE, the legend and gap lines, MARGIN, EXH/RESET, PACE, STATE, LEFT) until the pool name and the bar remain; the bar reaches 24 cells before FAMILY claims any width, and a column that does not fit leaves its width to the bar. Owner row R9 is restated from "drop columns from the right".
+- **Changed meaning:** `profile stats` separates refusals from failures. An ask that spent no reply (no delivery, a prespawn failure, a provider refusal before work) is `refused` (`replies.refused`, text column `REF`) and is no longer counted in `failed` or `usable_pct`. Every not-usable ask gets one cause, derived when read from stored evidence (`failed_causes`, `refused_causes`): `denied`, `empty`, `error`, `quota`, `config`, `provider`, `timeout`, `process_lost`, `no_result`; `no_delivery`, `prespawn`, `quota`, `limit`. The usable line names up to two failed causes per profile (`ag.argon 90% 1/10 (quota) 25k`) and drops them first when narrow.
+- USAGE: cc's cache share counts `cache_read_input_tokens`; the per-peer and heaviest-session lines wrap by whole fields instead of being cut at 60 columns; among equal ranks, the three heaviest or most-used sessions prefer a peer not yet shown.
+
+### Fixed
+
+- A provider quota refusal now gates the pool: when agy or another CLI reports a quota or usage limit with a relative reset (`Individual quota reached (Resets in 50m1s)`), `ask` records a zero-remaining reading of the profile's shortest covering pool, which `diag --plan` and the monitor show as blocked, and refuses later asks to a profile on that pool before any provider call (`quota_blocked`, exit 2) until the reset or a newer probe reading. On 2026-11-26 ten asks in an hour were refused by the provider one after another.
+- A new ask on a stream whose earlier turn is uncertain returns `blocked_uncertain` and stores no prompt. Before, each retry queued one more prompt behind the uncertain turn (12 orphan prompts in two seconds on 2026-11-29).
+
+## [0.29.1] - 2026-11-30
+
+### Changed
+
+- `peerhub profile stats` counts usable replies without a lead mark: each ask's latest delivery is `usable` (a stored reply that is not empty and has no error), `open` (still running under a live claim) or `failed` (an error, an empty reply, or no result: timeout, refusal, lost process). On the shared store this ranks ag.deepthink at 75% and cx profiles at 98-99%. JSON adds `replies`, `usable_pct` and `pool_pct_per_usable_answer`; the text table shows `OK%` and `POOL/OK` in place of `POOL/ACC`. A `rejected` or `retried` mark still makes a reply not usable, and `outcomes` still counts the marks. After 0.29.0 only 3 marks had been recorded in about 3,100 asks, so per-profile results could not be compared.
+- The receipt's hint reads `mark if unusable: peerhub outcome <id> <rejected|retried>` (also `outcome_command` in `ask --json` and the monitor's recent view); `accepted` is still recorded when given.
+- `batch run --prompt-file F --to ...` records class `review` when `--class` is not given (only 38% of asks since 0.29.0 carried a class); `--dry-run --json` shows the class.
+
+## [0.29.0] - 2026-11-30
+
+### Added
+
+- `ask --class C` and the batch row field `class` (vote, review, lookup, plan, implement, other) record the kind of work, and `peerhub profile stats --class C` compares profiles on asks of one class. An audit of the shared store showed profiles differing more than tenfold in input per ask on mixed work, so unfiltered stats cannot rank them.
+- The ask receipt ends with `mark: peerhub outcome <id> <accepted|rejected|retried>` (bracketed, so a pasted hint is a shell syntax error, not a pipeline that records `accepted`), and `ask --json` carries `outcome_command`; an ask given `--db PATH` names that store in the hint. Only 3 outcomes had been recorded, so accepted results could not be counted.
+- `ask --writable --expect-paths GLOB` (repeatable) reports files changed outside the task's globs, both ends of a rename, as `scope_breach` in JSON and as one stderr line in text mode; a glob written with backslashes matches Git's `/` paths.
+- Role files for peers (`docs/roles/implementer.md`, `docs/roles/reviewer.md`) and a common section in the repository lane rules (English, no secrets or other projects' names, no Git writes, report denials).
+- `docs/collaboration.md` and `peerhub explain collaboration`: route by task class (tier, seat, delivery, stream), the brief card, the sync template that replaces a hidden-key readiness exam, the handoff, and the one-command consultation. Design records: `docs/design/peer-efficiency-2026-11-29.md`, `docs/design/sync-before-work-2026-11-29.md` and `docs/design/remaining-0.29-2026-11-29.md`, which classifies every open item by its blocker.
+- `docs/sync-pilot.md`: how a project compares the sync turn with its own readiness gate (paired tasks, counterbalanced order, what to count, the decision rule for `ask --sync`) (#525).
+- `peerhub batch run --prompt-file F --to PEER[:PROFILE]` (repeatable): one fresh read-only task per target, each in its own empty folder under the store, with optional `--class` and `--timeout-seconds`, without writing a manifest (#523).
+- `peerhub diag health --stream ID` adds `health`: a verdict (`OK`, `HEAVY`, `DRIFTED`, `TAINTED`, `UNKNOWN`), reasons, an action (`resume`, `delta`, `handoff+fresh`, `fresh`) and the facts of the session (resumed turns against the budget, the workspace HEAD at its last turn and now, context). `--peer` picks the peer. Every CLI ask records its workspace and, after the turn, the workspace HEAD (read from the repository files, no process) (#522).
+- ag asks record the context of the turn's last model call (`last_input_tokens`, source `ag.stream.last_call`) from agy's per-step usage; `diag health` reports it. cx reports turn totals only and stays unknown (#524).
+
+### Changed
+
+- **Breaking for automation that resumes past the budget:** an ask that would resume a session at or above its resumed-turn budget (`[stream_budget] resumed_turns`, default 12) is refused before any provider call with `stream_heavy` (exit 2); `--allow-heavy` overrides it and is recorded. The turn that reaches the budget reports `stream_budget` in JSON and a notice on stderr. Before, the budget only warned while the resume ran (sync design P1).
+- `peerhub guide` lists the `collaboration` topic, so an AI finds task-class routing from the guide.
+- The ag.effort card now names long drafts and avoids short votes (measured 25k hidden output on short votes).
+
+### Fixed
+
+- Retrying an ask with the same request ID and the same `--add-dir` roots replayed nothing and raised an identity conflict; a retry with the same options now replays the stored result.
+- A batch row with `"class": null` was accepted; it now fails like any value outside the six classes.
+
+## [0.28.5] - 2026-11-29
+
+### Added
+
+- `peerhub diag permissions --json` lists a fix for each finding: a replacement agy rule, a deny rule to add, a setting to change, or a Claude rule to remove. A fixed file-reader rule keeps relative paths and absolute paths under agy `trustedWorkspaces`, so a project that reads its own workspace by absolute path keeps working, while paths elsewhere are refused (measured 2026-11-29 with agy 1.5.20: a read inside a trusted root ran, `C:/Windows/win.ini` was denied) (#520).
+- `peerhub update --plan` ends with the permission self-check and `peerhub explain lessons --since <installed version>`, so a project that upgrades rechecks its peers and reads only the changed lessons (#520).
+
+## [0.28.4] - 2026-11-29
+
+### Added
+
+- A writable native ask reports the files that changed in its workspace (`workspace_changes` in `ask --json`, a `changed:` line in text and in batch reports). It compares Git status and file hashes before and after the run, scoped to the workspace, reports both ends of a rename, ignores pre-existing dirty state, says `partial` past its hash limits, and runs read-only Git commands only. A replay with the same request ID reports `unavailable` (#515).
+- `peerhub ask cx --writable --add-dir DIR` (repeatable) lets one lane write another root, such as a scratch folder next to the repository, without a global Codex `writable_roots`; the prompt record lists the roots (#517).
+- `peerhub diag permissions`: a static check of each peer CLI's tool rules (chainable agy command rules, readers that open any path, a workspace outside agy `trustedWorkspaces`, network in writable Codex lanes, broad Claude allow rules). It never runs a provider (#518).
+- Every cc, cx and ag delivery process started by `ask` or `batch` gets `PEERHUB_PEER` (its CLI kind) and `PEERHUB_STREAM`, so project hooks can skip lead-only output; probes and API peers do not (#514).
+- Lessons: image-reading asks use one fresh stream per brief with at most 20 images; contact sheets for bulk images (#513). On Windows agy runs commands in cmd, so allow `python <absolute script>` forms instead of bash wrappers (#516).
+- `docs/permissions.md`: per peer, the mode PeerHub passes for read-only and `--writable` asks, where each CLI keeps its tool rules, a safe baseline and a check. Linked from `peerhub explain setup`, the README and the docs index. Measured 2026-11-29: an agy allow rule ending in `( .*)?` let a writable ask chain a second command; plan mode denied it.
+- Onboarding and experience loop (#518): `peerhub guide` names `setup` (alias `onboarding`) first, with the first steps in order. `docs/collaboration.md` collects multi-AI practices from downstream projects: readiness gate, role briefs, cross-family review of a frozen item with a negative test, SAFETY/EDGE triage, inline packets and patch replies. An Experience report issue template and per-lesson `updated` releases feed `peerhub explain lessons --since VERSION`, so an AI catches up after an upgrade with only the changed lessons.
+- `docs/co-change.md` maps each kind of change to the docs, settings, requirements and checks it touches; a test keeps its paths, the documented `PEERHUB_*` variables and the permission page in step with the code.
+
+### Changed
+
+- Profiles: new opt-in `ag.carbon` (`gemini-4-carbon-medium`). Hard benchmark 2026-11-29, one run each: medium 100/100 in 368 s, high 100/100 in 389 s. `tools.model_ping` confirmed the model, and the G pool was measured by quota drop. The agy catalog was re-observed at 1.5.20. cx (codex 0.172.0) and cc profiles already match the newest models and efforts.
+- A read-only `ag` ask runs in agy's plan mode (`--mode plan`) instead of failing with "ag execution requires --writable". Plan mode reads files and answers, and waits for approval before edits and modifying commands. Reviews and votes need no `--writable`. Plan mode is a provider policy, not a sandbox, so batch still counts every ag task as a writer for workspace overlap. `diag readiness` no longer marks ag profiles as needing write consent (#512).
+
+### Fixed
+
+- A probe that could not tell (for example a partial cc `/usage`) no longer turns a confirmed `n/a` window into `blocked` in `diag --plan` or `?` on the monitor; the plan keeps the pool's last conclusive reading, and the monitor screen keeps a confirmed absence or a measurement up to 15 minutes old with a `probe incomplete` note (#504).
+- Two fresh readings of one shared pool keep the stricter one, and an alias report of the weekly pool no longer erases the short window's measured gate (#504).
+
+## [0.28.3] - 2026-11-29
+
+### Changed
+
+- The rich monitor puts quota amounts first and keeps more live rows visible by shortening the quota guide while work or alerts are present.
+
+### Fixed
+
+- A quota window the account's plan does not have (for example a 5-hour window the provider reports absent) stays `n/a` after its observation ages. `diag --plan` no longer shows it as `blocked left unknown; refresh`, bare `diag` no longer counts it as stale, and both monitor views keep hiding it. A provider-disabled bucket still ages and asks for a refresh (#507).
+- A window the plan stopped reporting (for example an old 30-day window) stays retired after the newer report and the account row age or a later probe fails, so it no longer reappears or ages the monitor header (`quota 16d old`). An account row dated in the future does not count as plan evidence.
+- Unknown or stale-zero short quota windows no longer gate the weekly pool in `diag --plan`; diagnostics help names the explicit refresh command (#507).
+- Diagnostics keep the configured consumers of every reporter of a shared pool, and POOLS nests a dependent weekly pool under the parent report that supplies its cap (#504).
+- Provider reset timestamps keep fractional seconds (with `.` or `,`) and their timezone offset, also before `!` or `?` (#504).
+- Default backups accept the generated ask owner in bridge claims instead of reporting it as a leaked `sk-` secret.
+
+## [0.28.2] - 2026-11-27
+
+### Changed
+
+- The stream budget warning before a resumed ask counts resumed turns only (`[stream_budget] resumed_turns`, default 12). The `prompt_tokens` key is ignored: a peer CLI's per-ask prompt total sums every model call of the turn, so it warned on about half of resumed cx asks and pushed them to drop a cached session (#502).
+
+### Fixed
+
+- An ag ask that hits a quota before any tool step settles as `not_executed` with its reset time instead of `uncertain`, so the stream is not left blocked. A quota after a tool step stays uncertain. agy's "Third-party quota reached" is classified as a quota limit (#503).
+- `peerhub profile stats` counts the first delivery of a fresh session and adds agy's cached input to its prompt total, so TOK% and CACHE% match stored usage (ag TOK% 4-7% to 84-99%, CACHE% 2-8% to 21-95%) (#502).
+- Bare `peerhub diag` with an unreadable profile config keeps the `C-7D` cap on `F-7D`, and a parent pool reported by two peers keeps its strictest reading (#498).
+
+## [0.28.1] - 2026-11-27
+
+0.28.0 was never published; its changes ship in 0.28.1.
+
+Breaking: removes `peerhub suggest` and the monitor `suggest:` line (deprecated in 0.27.0); use `peerhub diag --plan`.
+
+### Added
+
+- `peerhub explain parallel-quota` (aliases `handoff`, `lane-rules`) adds how to brief lanes from the repository instead of long prompts.
+- `peerhub batch run` reports the denied tool names (`denied_actions`) of a task in JSON and as a `denied:` line in text, so a `denied_empty` task shows what was denied (#493).
+
+### Changed
+
+- Parallel lanes no longer collide on registry numbers: new requirement rows take a unique slug ID (`R-<topic>`, checked by the registry test), and `AGENTS.md` holds the per-peer lane rules so lane prompts carry only the task. `NOW.md` keeps only state and next steps; recent flow is the top of CHANGELOG.
+- Bare `peerhub diag` text uses `LEFT` and `PACE(pp)`, applies `C-7D` parent caps to `F-7D`, renders `ABSENT` windows as `- n/a`, and puts `peerhub diag --plan` first in `diag --help` examples (#497).
+- `peerhub diag --plan --json` rounds float fields to two decimal places, labels `in-flight n/a pools:` on the `load:` line, and documents `BUDGET%/h` (`target_pct_per_hour`), `PACE(pp)` (`pace_pt`), `—`/`?` unknown markers, and `health` (pool's own state) vs `action` (effective gated action) (#497).
+- `peerhub diag readiness` documents `STATE` and `NEXT` remediation commands in `--help` and output, clarifies that `UNKNOWN`/`UNVERIFIED` mean uncached checks rather than broken profiles, and formats durations with `human_duration` (#497).
+- `peerhub diag quota` rounds float measurements, uses uniform human durations for observation ages and reset-credit countdowns, and lists `MEASURED/STALE/ABSENT/ERROR` with user-facing `--peer`/`--pool` labels in `--help` (#497).
+- `peerhub observation refresh` prints a concise per-peer/pool summary in text mode and reserves the raw observation JSON array for `--json`.
+- `peerhub diag health` renders readable key-value lines with a single store path in text mode and reserves JSON structures for `--json`.
+- `peerhub update --help` scopes exit `1` (asks running) to `--plan`.
+- Model defaults (revision 2026-11-27.1): agy 1.5.18 observed (clears the `ag: version_drift` fact); the `codex debug models` and `agy.exe models` catalogs still list every packaged model; `python -m tools.model_ping` passed for all cx and ag profiles (model, and effort for cx), so their `checked` and card dates are 2026-11-27. cc profiles were not pinged.
+
+### Fixed
+
+- Show early quota exhaustion forecasts for windows of at least one day once 25 percentage points have been used (#500).
+- Restored R2: compact and expanded monitor hide n/a quota pools and count only displayable pools. The weekly pace gap omits unavailable pools, and the reset-pending child row remains visible.
+- Profile inspection returns exit 1 with JSON status ERROR for malformed model TOML. Invalid profile arguments return exit 2.
+- `peerhub outcome` returns exit 1 with `ask_not_found` for an unknown ask ID.
+- Unknown-peer errors name the built-in adapter choices for registration.
+- Kept the exit-code lesson under its output budget, restored the batch quota freshness threshold, and regenerated the guidance, lessons, and command inventory references.
+- Fixed strict typing for observation refresh and diagnostic quota and plan output.
+- Monitor shows the reset-pending child from the reported reset instant and lists it once under its weekly parent.
+- Expanded monitor PEERS hides fresh unavailable-window notes while keeping measured quota.
+- Expanded monitor QUOTA nests duplicate pool names under the weekly row for their own account.
+- Bare `peerhub diag` shares effective quota caps, reset timing, and exhaustion forecasts with `diag --plan`.
+- `peerhub diag quota` compares quota reserves at full precision before rounding the displayed cap.
+- `peerhub diag --plan` uses ASCII glyphs on ASCII stdout, including when the stream requests strict encoding.
+- `peerhub ask` checks its query files before store discovery, so a missing file returns exit 2 even without a store.
+- Profile inspection reports invalid UTF-8 in `models.toml` as `profile_config_error` with exit 1.
+- Bare `peerhub diag` keeps the C-7D cap on F-7D per account (parent matched by account-scoped pool ref), its per-observation projection counts relative resets, and a broken profile config degrades it with a warning instead of failing.
+- Restored owner requirement R2: compact and expand hide n/a pools by default (0.27.0 had started listing them in expand); POOLS counts and the gap line leave them out. Owner-stated registry rows are now frozen by a test, so a lane cannot reword one silently.
+- `peerhub diag quota` and `peerhub diag health` supersede old unpooled `ERROR` quota rows once a newer `MEASURED` quota observation exists for the same peer (#497).
+- `peerhub diag health --stream` retains stream details in text mode when an unavailable `--observation-db` downgrades overall status to `PARTIAL` (#497).
+- `peerhub observation refresh` text mode computes the age column at refresh time (`now` minus `observed_at`), prints `-` for missing or unparseable timestamps, and tolerates `observations: null` (#497).
+- Bare `peerhub diag` treats `ABSENT` provider windows as `OK` probe outcomes and uses singular/plural grammar for stale and unknown pool counts (#497).
+- `peerhub explain monitor-states` (`a1`–`a6`) derives its pool-state legend from the 0.27.x monitor legend, drops removed state names and contributor notes, and `explain exit-codes` includes `peer_not_found` (exit 1) (#497).
+- `peerhub profile stats` omits all-`-` metric columns, renders positive sub-second durations as `<1s`, and appends a one-line `TOK%` telemetry-coverage legend when `TOK%` is shown (#497).
+- `peerhub --help` describes `account` by purpose, `peerhub profile check` adds a help description and prints an `OK` summary when clean, and `peer list`/`stream list` use uppercase table headers (#497).
+- `peerhub session list` and `session show` report `RESUMABLE=False` for `LOST` and `TOMBSTONED` sessions, and `session list --help` documents the default sort order (#497).
+- `peerhub ask` on an unregistered peer drops the redundant `ERROR:` prefix, names the peer, and suggests `peerhub peer register --peer <id> --adapter <adapter>` or `peerhub peer list` (#497).
+- `peerhub batch run` reports tool names only in `denied_actions` and `denied:` lines, stripping `cc` `: detail` suffixes so file paths and commands are never leaked (#497).
+- `peerhub ask` reports a missing or unreadable `--query-file` as `invalid_arguments` (exit 2) with the file name and a check-the-path hint across text, `--dry-run`, and `--json`, and `ask PEER --json` without a prompt emits one consistent hint (#497).
+- `peerhub batch run` gives an `invalid JSON at line N` hint when an existing manifest contains invalid JSON instead of `check manifest path` (#497).
+- `peerhub.cli.support.error_line` strips only a single trailing sentence period, preserving `...` and path dots (#497).
+- Monitor help describes each group and lists the default refresh peers (#497).
+- Ask, diag running and record append help use plain-language defaults. Diag running help omits SQLite internals (#497).
+- Diag running formats durations in days, hours, minutes and seconds, with labeled rows when the table exceeds the terminal width (#497).
+- Compact and expanded monitor views count the same pools, tally unavailable windows separately, and compare the same reported weekly windows in the pace gap (#497).
+- `monitor open` returns `[ask_not_found]` with exit 1 for an unknown ask ID. All `[invalid_arguments]` errors exit 2 (#497).
+- Monitor shows a reset placeholder only when the reported reset time has passed and a weekly parent exists for the same peer, account and family (#495).
+- Monitor: a just-reset short window keeps a `reset · refresh pending` row under its weekly parent in compact and expand instead of vanishing from POOLS (#495).
+- `peerhub batch run`, `peerhub ask` and `peerhub explain` emit targeted `next:` hints without raw Python `Errno` strings or `'.;` punctuation.
+
+### Removed
+
+- Removed the deprecated `peerhub suggest` command. The legacy `suggest` profile key is accepted and ignored for planning. Use `peerhub diag --plan` (#497).
+- Removed the `suggest:` line from both monitor layouts (#497).
+
+## [0.27.0] - 2026-11-27
+
+Breaking: removes CLI options listed under Removed, following the [scope decision](docs/history/scope-decision-2026-11-27.md).
+
+### Added
+
+- Root `NOW.md` gives peers a capped, test-pinned handoff that is refreshed in the PR that changes it.
+- `peerhub ask` accepts repeated `--query-file` flags and joins the files in command-line order with one blank line between them.
+- Both monitor layouts show a short ask ID on each RUNNING row and one `peerhub monitor open ID` footer for reading the stored prompt.
+
+### Changed
+
+- `peerhub explain` consolidates monitor, ag, parallel quota, cc/cx hazards and review lessons. Old topic names open their cluster as aliases.
+
+### Fixed
+
+- `monitor` returns exit code 4 (storage read failure, as documented) for a corrupt store; it returned 1.
+- The plain RUNNING footer prints the `PATH` placeholder when a non-ASCII store path cannot be shown unchanged.
+
+- Release flow dispatches the full CI matrix when the version bump landed before the candidate commit.
+- The release-flow test fixture uses pytest-managed scratch space (#492).
+
+### Removed
+
+- Monitor `--collect-every`. Terminal watch checks quota freshness automatically.
+- Monitor `--probe`. Use `peerhub observation refresh` for explicit collection.
+- Monitor `--show-quota-notes`. Use `--expand` for quota notes.
+- `monitor defaults` and saved `monitor.toml` preferences. Pass repeatable `--group` options to select groups.
+- `monitor groups`. See `peerhub monitor --help` for group IDs.
+- Monitor JSON 1.1 and `--schema-version`. Use `monitor --json` for schema 2.0.
+- Diag watch options `--live`, `--view`, `--cycles`, and `--interval-seconds`. Use `peerhub monitor` for the terminal watch or `peerhub diag --plan` for one AI planning read per turn.
+- `diag --plan --json --compact`. Use `peerhub diag --plan --json` for the full plan.
+- `peerhub explain handoff` (never released). Follow [AGENTS.md](AGENTS.md) to [NOW.md](NOW.md) and use the [query-file example](docs/commands.md#ask) for ag inline context.
+- `batch run --response-task`. Use `--responses` to include completed replies.
+
+### Changed
+
+- `ask` reports high CPU load as a warning and proceeds; RAM protection and batch admission remain.
+- `peerhub suggest` is deprecated and will be removed in the next release; use `peerhub diag --plan`.
+
+
+## [0.26.19] - 2026-11-26
+
+### Added
+
+- `docs/requirements.md`: a requirements registry. Each durable requirement names the regression test that pins it, and `test_requirements_registry.py` fails when a row names a missing test. A bug fix adds or names its regression test (CONTRIBUTING).
+- `peerhub explain a1` .. `a6` explain the monitor alert codes; a test derives the codes from `monitor_alerts.py`.
+
+### Changed
+
+- Monitor: the expanded QUOTA table orders peer groups and families by the POOLS "use first" rank, keeping children under their parent (#488).
+- The release bar in CONTRIBUTING is no functional defect and a mean review score of at least 80; the `review-recipe` lesson refers to it.
+- The `instruction-diet` lesson tells AI agents to read `peerhub diag --plan` each turn (the monitor is the human screen).
+- The monitor legend explains `?` in MARGIN and EXH/RESET (too little data to project).
+- The [November 26 work log](docs/history/work-log-2026-11-26.md) records the requirements audit, prevention measures and follow-ups.
+- Expanded lessons cover parallel lane ownership, Windows shell escaping, supervised waits, and release checks for flaky CI and monitor goldens.
+
+### Fixed
+
+- `diag --plan`: a short window whose reset has passed holds ("window reset; refresh") instead of `blocked`, and no longer gates its weekly parent; the monitor keeps hiding it in both views (#488).
+- Monitor: RUNNING totals count open asks beyond the 1,000-scope detail sample (#488).
+- Monitor: an unknown API billing state no longer prints a compact-only line above POOLS; an informative billing line (evidence, unreconciled, read error) now appears in the same place in compact and expand.
+- `diag --plan`: the `gap:` line omits pools without PACE (n/a pools), matching the monitor.
+- `tools.release_flow` polls the releases list for a few seconds after `gh release create` before verifying the draft, so a list that lags the create call no longer stops a correct release (#486).
+- Fake cc delivery tests give subprocesses up to 60 seconds on loaded runners and check terminal delivery before decoding the stored result.
+
+## [0.26.18] - 2026-11-26
+
+### Changed
+
+- PACE now prints two decimals everywhere (monitor, `diag`, `diag --plan`, gap line, `suggest`), from one setting (`PACE_DECIMALS`). One step is about 10 minutes of a 7-day window; one decimal was about 1h41m, so a fresh window looked frozen.
+
+### Fixed
+
+- An unused quota window whose provider-reported start lands a few seconds after the measurement (agy reports reset as its own clock plus the window) now shows PACE 0.0 instead of `?`/`-` in the monitor, `diag` and `diag --plan`.
+- `diag --plan --json --compact` now includes each pool's `left_pct` and `pace_pt`, so a caller can pick the lowest PACE without the full plan.
+
+## [0.26.17] - 2026-11-26
+
+### Added
+
+- `batch run --response-task TASK_ID` (repeatable) includes only the selected completed replies; every task's status stays in the report.
+- `diag --plan --json --compact`: pool action, limiting gate, reset and live load only (about a fifth of the full JSON).
+- `ask --final-only`: one JSON object with the reply, status, ask ID and session handle; warnings and recovery hints stay on stderr.
+
+### Changed
+
+- Asks run faster in parallel: process liveness checks run outside the SQLite writer lock (lease expiry is rechecked inside it), delivery lookups use read snapshots, healthy store opens skip repair work and the full integrity scan (pending migrations still get it), and new indexes back sequence allocation, stream-target checks, monitor activity and quota attribution (monitor activity on a 50k-delivery stream: 120 ms -> 1.2 ms).
+- Quota refresh probes providers concurrently and commits each as it finishes; CLI version results are cached for 15 minutes per executable identity; the ag transport decision is reused across processes. A dispatch with stale quota no longer waits when another process is already refreshing.
+- batch run reuses a resource sample for up to one second and wakes the launch gate when a worker finishes.
+- Live monitor caches store discovery for the watch and rereads lead transcripts only when their file identity, size or mtime change.
+- Native resumes no longer resend the reply that the resumed provider session already produced; catch-up prompts label records by position and role (exact IDs stay in delivery evidence).
+- Shorter guidance: vote guidance asks for a new stream per voter, failure-site recovery hints keep the immediate action and retry constraint (details in `explain CODE`), `explain --json` keyword searches return IDs and titles, the guide keeps one discovery line, and the parallel-quota recipe refreshes only the peers the next wave may use.
+- Release cycle: version-bump pushes to main run the candidate matrix that release_flow adopts (no second dispatch on the same SHA), publish reuses the validated candidate reports for source gates (traceability, G3 live and digest-bound G4 checks stay), workflow edits use the targeted Windows inventory unless they change Windows execution or suite selection, release_flow --resume reuses fresh CI and completed live stages, and serial latency checks run on one cell per OS.
+- Faster tests: REL-005 reruns 10 representative offline cases, and the slowest ag, catch-up paging and fake-process tests no longer pay real setup or wall-clock waits.
+
+### Fixed
+
+- ag quota refresh no longer fails as a whole when agy reports an unused pool with reset time 1970-01-01: the pool reads as a full window starting now, and one unusable bucket no longer drops the other pools' readings.
+- cc C-5H shows n/a again on plans without a session window (regression in 0.26.16): the claude 2.1.33x plan banner and the "What's contributing to your usage?" tips no longer make `/usage` look incomplete, which had recorded C-5H as unknown (`?`).
+- Live monitor: a terminal resize clears the screen and repaints every row, so cells left beyond the new width do not linger.
+- Monitor: a pool note that does not fit its row (`limited by C-7D (own 92%)`, `(X-30D n/a)`) is indented under the pool name instead of starting at column 1.
+
+## [0.26.16] - 2026-11-25
+
+Includes the unreleased 0.26.15 audit fixes.
+
+### Added
+
+- `peerhub ask` samples machine load before launch. On high CPU or low free RAM it waits up to 120 seconds while other asks hold active leases. Dry runs report the load without waiting.
+- API peers retain scoped billing observations in `core.db` and expose them in diag and monitor JSON. Offline balances, estimates and charges stay separate from usage and unreconciled execution evidence (closes #472).
+
+### Changed
+
+- Lowered the CPU warning threshold for asks and batches to 80%. The guide and parallel quota lesson tell callers to check load before starting work and count other sessions' asks.
+- Quota and Antigravity transport probes get twice the timeout at high CPU load. Transport detection retries a timeout once and can reuse a successful result for the same installed binary when the machine is busy.
+- Packaged defaults record agy 1.5.17 in revision 2026-11-25.2. The model lists are unchanged and will be rechecked when the machine is idle.
+- Monitor and `diag running` identify local asks whose caller, wrapper and provider processes have exited. The `a2` alert clears immediately for dead asks and remains visible for live orphans. The next ask start, batch run or monitor repair releases dead leases and records uncertain abandonment.
+- CI runs the full deterministic suites and the publish verification suites in parallel, with the monitor latency limit checked serially. Publish runs the G7 invariant tests as part of G0, and the release recipe puts the version bump in the last feature PR.
+- An internal refactor shares the monitor group catalog and saved preference reader below the CLI, enforces the extensions-to-CLI import boundary, and centralizes the provider usage candidate factory and shared A2A journal types. Binary resolution and peer-kind imports use their canonical modules.
+- Diagnostics and monitor share quota-row projection, pool health, and CLI formatting for quota bars, durations, and percentages.
+
+### Fixed
+
+- The command reference records retained compatibility forms and their canonical replacements.
+- Fixed the monitor defaults reset example and retired adapter links in historical reviews. User-facing Markdown is checked for common encoding damage.
+- Batch runs validate every task's effective local profile before workers start and use request IDs for Windows-safe prompt filenames (from PR #470).
+- Continuous monitor watch updates activity alerts and read status with the activity rows. JSON `min_quota.state` reports stale zero as `aged` (from PR #470).
+- `diag readiness` stops using remaining quota at reset, including when a parent pool would otherwise limit a child (from PR #470).
+- Core Stream reads return the Stream row and its ordered members from one snapshot (from PR #470).
+- Core and account recipes keep the same explicit store throughout, and the guide describes offline batch profile checks (from PR #470).
+- API billing uses private per-store HMAC scopes, preserves validated usage on uncertain replies, and omits unexpected response bodies from diagnostics. Custom API peers show provider monetary facts, offline monetary storage is capped with replay protection, and the Bridge and diagnostics work with the billing extension disabled (#472).
+- Claude Code `/usage` recognizes ASCII progress bars and rejects inline readings whose reset belongs to an unfamiliar section (#472).
+- Claude Code `/usage` preserves recognized measurements from partial reports and leaves configured windows unknown when unfamiliar sections may account for them (closes #472).
+- Deterministic tests use a quiet CPU and RAM sample and isolate the Antigravity transport cache. The ask gate and probe tests supply their own resource readings.
+- Linux ask liveness uses the boot ID and process start ticks, so wall-clock corrections do not revoke live leases. Legacy timestamp mismatches and unverified leaderless sessions remain unknown.
+- POSIX asks record their launch identity before the provider can execute. The reaper leaves unresolved invocations with missing process evidence unknown.
+- The reaper and `diag running` follow the current invocation when a retry reuses a delivery. The reaper can also expire a dead wrapper's pre-invocation claim without changing delivery certainty.
+- Under resource pressure, asks check for activity and reserve a launch in the same store transaction. Confirmed-dead asks do not make the gate wait, and the existing wait limit still applies.
+- Antigravity transport detection verifies the running version before using a cached result, tracks the executable behind recognized Windows launchers, and renews the ask lease between probes.
+- Monitor keeps the orphan alert for an unresolved delivery after another ask takes over its claim.
+- CI failure artifacts and G2 release evidence include the outcomes of the serial monitor latency checks.
+- Package tests retry interrupted builds and installs in fresh directories and share only completed attempts across workers.
+- The monitor activity SQL wall-clock check runs in the serial CI step. VM-step and query-plan checks stay in the parallel suite.
+- CLI adapters kill and reap a spawned child if a worker fails to start, and report the delivery as uncertain.
+- Claude Code and Codex CLI deliveries report uncertainty when the prompt was only partially written, even if the CLI exits successfully.
+- Antigravity argv parsing applies the event-size limit to the JSON object and validates trailing whitespace independently of pipe chunk boundaries.
+- Antigravity commands with wrapper arguments probe their own help output instead of reusing a transport decision for the same interpreter and version.
+- Monitor hides expired quota windows in both layouts and excludes them from the header age. `--show-quota-notes` names the retired windows.
+- Monitor updates exhaustion alerts and PEERS quota summaries when windows expire between reads.
+- Monitor retires stored relative quota resets using the observation timestamp and reports the expiry in quota notes.
+- The live monitor calculates title age from the same retirement-filtered quota evidence as snapshots, scoped to the watched peers.
+- Hidden quota windows can no longer distort pace gaps or flatten the expanded QUOTA tree when they share a visible window's name.
+- Monitor and diagnostics report quota probes that still time out under high CPU load as delayed by load.
+- Filter lease-active asks by peer before applying the `diag running` limit.
+- Validate explicit batch task profiles during dry runs using the ask resolver.
+- Hide unavailable quota windows in both human monitor layouts by default and omit unread pools from the pace gap. Use `--show-quota-notes` to restore the count, names, reasons and gap placeholders.
+- Reject `diag --plan --view rich` and open the lesson index with bare `explain` or `explain list`.
+- Fit profile lists and monitor help to narrower terminals while preserving complete profile guidance.
+
+### Documentation
+
+- Consolidated the command, monitor, adapter, store and maintainer references, shortened overlapping offline lessons, and moved historical implementation and design records into `docs/history/`.
+- Archived dated lesson observations and M1 skill examples, identified the monitor and prompt-cache decisions as active, and labeled the frozen M1 audit as historical evidence.
+- Correct quota refresh and unavailable-window descriptions, the monitor snapshot example and redraw behavior, and guide help and size measurements.
+- Clarify batch resource throttling, per-task quota refusals, and Argon's shared Gemini pools.
+- Fix the profile smoke recipe and add API peers and links to packaged CLI version observations.
+
+### Changed (internal)
+
+- Documented the repository maintenance tools' import and packaging boundaries and added architecture checks.
+- Moved plan models, durable journaling, deadline execution, skill source and projection code, and delivery projection rebuilds to dedicated modules.
+- Architecture tests enforce the Core, extensions, and CLI import direction and public cross-layer imports.
+- The command inventory checks that the command reference lists every argparse command, including aliases. The documentation map and offline lessons link to the owning procedures.
+- Split provider lookup, CLI subprocess lifecycle, output parsing and display, and Antigravity transport detection into dedicated adapter modules.
+- Separate recovery guidance data, outcome classification, and CLI rendering, and split monitor activity rendering into running asks, recent asks, and lead sessions.
+- Consolidate scalar, text, timestamp, and digest helpers in Core, unify CLI quota refresh scheduling, and move profile telemetry into its extension.
+- Split quota and account probes into provider modules with shared probe helpers.
+- Split the Claude Code, Codex, and Antigravity CLI adapters into provider modules. Antigravity owns stream parsing and transport detection.
+- Split session receipts, delivery projections, and ask budgets into separate modules and moved provider usage validation alongside normalization.
+- Split bridge exceptions and durable control handling into dedicated modules.
+- Split Bridge schema initialization, retained sessions, fenced delivery, and the certainty and reconciliation ledger into dedicated modules.
+- Split monitor terminal links, formatting and layout, and bounded SQLite queries into dedicated modules.
+- Split monitor frame rendering by section and separate alert, activity, quota, and session projections from snapshot assembly.
+- Move CLI parser registration and handlers into command-family modules.
+- Extract terminal output helpers, diagnostic dashboard and quota-plan read models, and explain command rendering into dedicated modules.
+- Move dated design plans, audits, debates, and scoring evidence to the design archive.
+
+### Removed
+
+- Removed internal compatibility import shims. See the [command compatibility reference](docs/commands.md#compatibility) for retained forms.
+
+## [0.26.14] - 2026-11-25
+
+### Fixed
+
+- The live monitor turns terminal auto-wrap off while it draws. A row wider than the terminal (symbols drawn double-width on CJK consoles) is now clipped at the edge. Since 0.26.12 rewrote only changed rows, such a row spilled onto the next row and left stale fragments there until the next full repaint.
+
+## [0.26.13] - 2026-11-25
+
+### Changed
+
+- Parallel asks have no PeerHub count cap. Batch runs require a positive caller-chosen `--max-parallel` and wait to launch more work when free RAM is below 6 GB or CPU load reaches 90% while other asks run; with none running the task starts with the warning. Already running asks continue.
+- The JSON `load` object drops `limit_default`, `limit_ceiling`, `slots_free`, and the per-peer `limit` and `free` fields. It adds `cpu_busy_pct`, `cpu_busy_warn_pct`, and `cpu_logical_cores`. Batch dry runs now use the same `load` object, with `load.active` and `load.active_by_relation` replacing the top-level `active_now` and `active_by_relation`.
+- Packaged defaults record cc 2.1.332 (2026-11-25); the cx and agy model catalogs were re-observed unchanged.
+
+## [0.26.12] - 2026-11-25
+
+### Fixed
+
+- The live monitor rewrites only the rows that changed each second and repaints the whole frame when its row count changes (a resize) and once a minute. Repainting the full frame (colour and hyperlinks included) every second for a day filled a VS Code terminal until its window hung.
+
+## [0.26.11] - 2026-11-25
+
+### Changed
+
+- On 2026-11-24, the lead measured `ag.argon` drawing from the shared Gemini quota after Antigravity stopped reporting A-7D and reset the Gemini weekly quota early on 2026-11-23 at 20:15Z. Packaged defaults now reflect the shared quota, show the legacy bucket as `n/a` when absent, and list the new Carbon models and Orchestrator aliases with unverified pools.
+
+## [0.26.10] - 2026-11-24
+
+### Added
+
+- Monitor POOLS and QUOTA show `MARGIN` beside `PACE(pp)` so readers can see how early or late exhaustion is expected relative to reset. `diag --plan --json` adds `exhaust_margin_seconds`.
+
+### Changed
+
+- Monitor POOLS and QUOTA give quota bars room to grow before expanding FAMILY with full profile lists and inline notes. The bar grows again with any remaining space. The POOLS rule aligns with the data columns.
+
+### Documentation
+
+- The monitor guide and design record `docs/design/monitor-pace-health-2026-11-23.md` describe the owner's MARGIN amendment implemented in lane K (PR number pending).
+
+## [0.26.9] - 2026-11-23
+
+### Changed
+
+- Compact and expanded monitor tables share pace colours, even-burn ticks, exhaustion and reset times, configured profiles, and weekly pace gaps.
+
+- `peerhub monitor` reads activity more often during terminal watch, keeps the Guide visible in the header, and links to existing local files and documentation on supported terminals.
+
+### Added
+
+- `diag running` reports caller evidence and session ownership, with ownership counts in `diag --plan` and batch dry runs and setup guidance in `peerhub explain caller-ownership`.
+- `diag --plan` shows quota exhaustion alongside reset and weekly pace gaps against `X-7D`, with pool health, freshness, and parent limits in JSON.
+
+### Fixed
+
+- A fresh zero from any reporter gates configured pools on the same account. Monitor and plan count only samples from the same reset window for `fast` and agree at the pace band boundaries.
+
+- `diag --plan` ranks each pool's own action alongside its effective parent and applicable gates, and keeps the refresh reason for stale zero readings. Quota projections accept both `Z` and `z` timestamp suffixes.
+
+- `diag --plan` uses the most restrictive applicable gate for pool advice. Monitor and plan share relative reset handling and missing quota markers. Expanded QUOTA uses spare width for its bar, and redirected rich frames show the Guide trailer when it fits.
+
+- `diag --plan` applies exhausted gates to all configured pools for the same profile and account and shares the monitor's plan-omission rule. Monitor frames show an early margin for tied display times, keep AGE ahead of the bar, and show a Guide trailer when the link is unavailable.
+
+- Monitor and `diag --plan` agree on displayed quota, including small positive balances, reset windows and parent-limited budgets. The monitor keeps even-burn ticks at the filled edge and weekly gaps with POOLS, links STATE and FAMILY details, and prints a plain Guide on a terminal when space permits.
+
+- `diag --plan` identifies scoped weekly parents using complete configured profile IDs and shows the effective quota of limited children.
+
+- The live monitor's "oldest quota age" counted a measured reading of a pool the peer no longer needs (for example an old `X-30D` window), so it showed days while every shown pool was fresh; it now counts only the pools the peer requires.
+
+### Documentation
+
+- Design record `docs/design/monitor-pace-health-2026-11-23.md` documents the monitor pace-health and caller ownership work implemented in PRs #460-#468. The nine debate rounds and scoring through round 5 are in `docs/history/design/monitor-pace-health-2026-11-23/`.
+
+## [0.26.8] - 2026-11-23
+
+### Fixed
+
+- On Windows, synchronous `peerhub observation refresh` uses Job Objects to clean up Claude and Codex probe subprocesses and their children (#453).
+
+### Changed
+
+- `batch run --dry-run` previews named defaults using ask's profile resolution, and `diag --plan` identifies other mapped in-flight pools by name in its `n/a pools` clause (#447).
+
+## [0.26.7] - 2026-11-23
+
+### Added
+
+- Added CLI aliases `peer show` for `peer get`, `-w` for `--workspace` on all four `profile` commands, and `ask --prompt-file` for `ask --query-file` (#446).
+- `diag quota --max-age-seconds N` filters quota readings by age and reports how many older readings it hid. `diag --plan` accepts repeatable `--peer` and a read-only `--observation-db` while load remains global to the selected store (#446).
+- `peerhub ask --dry-run` previews the resolved settings, stream, session and replay status offline without writing to the store (#446).
+- `peerhub suggest --candidates` shows profile eligibility, quota facts and reasons for the selected tier, with the same facts in a `candidates` array when using `--json` (#446).
+- `session list` and `session show` report the monitor's stored context estimate and its age, with token count in JSON (#446).
+- `peerhub explain exit-codes` documents process exit codes and where commands report errors (#446).
+
+### Changed
+
+- `diag --plan`: the `(stale)` tag leads the reason, so an 80-column terminal cannot cut it off; `suggest --candidates` says `not suggested (profile setting)`; the `update --plan` steps check store health (`diag health`) before the monitor restart; the README upgrade waits for running asks and its restore step names the interpreter that runs PeerHub.
+- CLI help explains positional arguments, option units and defaults, record inputs, and how `suggest --task` builds the suggested ask command (#446).
+
+### Fixed
+
+- Windows background quota refresh cleans up the probe's Job Object on cancellation, timeout and completion, including when the wrapper has exited (#444).
+- `LOW_QUOTA_FRACTION` has one source in `peerhub/core/quota_policy.py` (the monitor, diag and suggest read it; `peerhub suggest` stays importable with the extensions disabled).
+- Monitor account snapshot tests use a fixed terminal width so the failed-probe row keeps its stale marker in parallel CI (#442).
+- `diag --plan` names only applicable table pools in the profiles footer and in-flight list, counts other mapped in-flight pools in an `n/a pools` clause, and keeps all per-pool counts in JSON.
+- `batch run --dry-run` gives one active-ask warning when the projected total exceeds the ceiling.
+- `explain discovery-commands` points AI sessions to `peerhub diag --plan` and identifies `peerhub monitor` as the human screen.
+- The README upgrade steps check store health before restarting the monitor and show one installer example with the alternatives in prose.
+
+## [0.26.6] - 2026-11-22
+
+### Added
+
+- Dry-run batch previews use ask's resolved profile when available, and the diagnostic plan footer names in-flight pools that lack applicable rows (#447).
+- Windows quota refresh results include an API and WinError warning if a background probe cannot be contained in a Job Object (#444).
+- `update --plan`: the printed backup and restore commands run the interpreter that runs PeerHub (not a bare `python`, which may lack peerhub for a pipx or uv install); the scoring record `docs/history/design/scoring-2026-11-22/` (rubric, six rounds, overall 95.2) documents why 0.26.6 ships.
+- `diag --plan`: a stale window keeps its own `(stale)` tag even when a sibling window decides the reason; `explain parallel-quota` says a profile listed under several pools spends each of them.
+- `diag --plan` tags fast pools and family gates in the text table, emits compact JSON, and counts lease-active asks with no quota pool. `update --plan` prints a restore command for the selected store after the backup command.
+- `diag --plan` tags fast pools and family gates in the text table, emits compact JSON, and counts lease-active asks with no quota pool. `update --plan` prints a UTC-stamped backup path followed by a restore command for the selected store. Restoring validates the backup and rotates `workspace.generation`.
+- `diag --plan` load line adds `in flight POOL N` (and `by_pool` in `--json`): lease-active asks per quota pool, the spend the readings do not show yet. Docs sections H and J say which ranking answers which question.
+- `diag --plan`: a pool is `rest` only above PACE +20 (was +10; owner: up to +20 ahead of an even burn is fine); `--json` rows add `profiles`; README gets a First ask section and an upgrade plan with a real restore step. A `profiles:` footer before the load line lists the profiles that spend each applicable pool in table order.
+- `diag --plan --json` reports quota age, TTL, FAST state, family and parent per pool, with unavailable sibling windows listed on weekly rows.
+- `peerhub batch run` dry runs show task profiles, including `(peer default)`, and resolved workspaces, report writable workspace overlaps and low free RAM, and compare concurrent batch tasks plus sampled active asks against the default and ceiling. An unavailable active-ask count displays as `active now ?`, and dry runs report settled and uncertain counts for replayed batch IDs. Help includes a valid manifest example, the warning kinds, batch-ID replay and reconciliation guidance, and the full-reply behavior of `--responses`. Final reports summarize outcomes and include diagnostic commands for the selected store on failed or uncertain tasks.
+- `diag --plan` load line: a failed or cut-off lease read shows `?` (it counted at most 20 rows before and could show 0); the limit is 500.
+- `explain parallel-quota` and `docs/batch.md` J cover in-flight spend, per-task quota refusal, one wave per manifest and batch-ID replay; the top-level `--help` epilog gives a start line (AI, human, first ask, bugs).
+- `peerhub explain <words>`: one match prints in full, several print one `id: title` line each (`vote` was 6 KB, now about 0.3 KB; `--json` is unchanged); everyday words (`model`, `ram`, `free ram`, `memory`, `slots`, `diag plan`) now find a topic.
+- CLI audit (three peer reviews, #446): `profile stats/check --workspace` (as `list/show`), `diag running --peer/--limit` (its JSON adds `limit` and `peer`), `profile check --json` adds `workspace`; clearer help for `ask` and `diag` (`diag` is the low-token command for AIs, `peerhub monitor` the human screen). Other findings are listed in #446.
+- `peerhub diag --plan` ends with a `load:` line (`--json`: a `load` object): lease-active asks against the limits, per-peer slots and free RAM, sampled at query time; the numbers live in `peerhub/core/load_limits.py`. `peerhub monitor` is documented as the human screen and the guide tells AIs to read `diag --plan`.
+- `peerhub explain parallel-quota` (named by `peerhub guide`): facts first, the AI decides. AIs read `peerhub diag --plan` (pools, the `load:` line, `--json` rows with the `profiles` that spend each pool) and never `peerhub monitor`; a default plan with a wave size n as quota and load allow; `docs/batch.md` J has the same recipe.
+
+## [0.26.5] - 2026-11-21
+
+### Changed
+
+- Packaged model defaults 2026-11-21.1: observed versions agy 1.5.14, claude 2.1.330, codex 0.171.0. The model lists of `codex debug models` and `agy.exe models` match the profiles; no model was added or removed. `tools.model_ping` on 2026-11-21 confirmed the answering model for ag.neon, ag.argon, cx.effort, cx.astra, cc.fable and cc.effort.
+- `peerhub guide` gets a Models line: the opt-in tops (cx.astra, ag.neon, ag.argon, cc.fable) are underused; use them for design, hard review and final checks, vary model and effort per task, and give each vote a different model.
+- Compact and expanded monitor frames now trim sections from the bottom up. POOLS lists usable families by their weekly parent's PACE, most under-used first, followed by unknown PACE and exhausted pools.
+- Continuous terminal monitor watch refreshes each peer's quota in the background before its readings expire and retries failed peers independently.
+
+- The built-in peer ids and the default quota peers have one core registry, `peerhub/core/peer_kinds.py` (the old module path stays as an alias), and the quota freshness TTL lives in `peerhub/core/quota_policy.py`; the monitor section fixtures have stable names. Output is unchanged (#436).
+
+### Added
+
+- The live monitor title shows a heartbeat, the oldest selected quota age, and the next refresh, active probe, or retry timing in both layouts.
+
+### Fixed
+
+- Quota probe cleanup skips exited processes, waits briefly for terminated probes to exit, and preserves Windows process creation flags.
+- Continuous monitor watch commits each peer's quota readings as soon as its probe finishes. If the refresh lock is busy, watch waits through the cooldown before retrying and continues to show committed readings.
+- In compact and expanded monitor views, POOLS moves families with an exhausted binding short window to the end. The live title shows each countdown once, and short expanded frames use a one-line hidden-rows hint when it makes room for more rows.
+- The monitor guide clarifies that finite scripted cycles refresh synchronously and continuous TTY watch refreshes in the background.
+
+## [0.26.4] - 2026-11-21
+
+### Added
+
+- `python -m tools.release_flow run --version X.Y.Z` runs candidate CI and the local live gate, then verifies a GitHub release draft. It supports a dry run, CI-first ordering and resuming with verified evidence. Publishing remains manual (#437).
+
+### Changed
+
+- The monitor section order and headings of both layouts come from one catalog, `FRAME_SECTIONS`; tests and docs read it, and the release-notes test follows `__version__`. Output is unchanged (#436).
+
+### Fixed
+
+- The batch scratch test no longer fails intermittently on Windows: `Path.resolve()` can return the same directory in extended-length form when two threads create it at once, so the test compares directories by identity (#434). Product behaviour is unchanged.
+
+## [0.26.3] - 2026-11-21
+
+### Changed
+
+- The quota thresholds each have one named source: `QUOTA_MAX_AGE_SECONDS`, `MONITOR_QUOTA_MAX_AGE_SECONDS`, `QUOTA_NOTICE_AGE_SECONDS` (the 60-minute refresh hint) and `LOW_QUOTA_FRACTION` (10 %). Code and tests read them and a test pins the README, monitor guide and lesson wording to the values. Output is unchanged.
+
+### Fixed
+
+- README, `docs/monitor.md`, `docs/lessons.md` and the packaged monitor lesson name the sections in the order the monitor prints them (POOLS, the suggestion, ALERTS, RUNNING, RECENT, LEADS); a test pins the text to `FRAME_HEADS`.
+
+## [0.26.2] - 2026-11-21
+
+### Fixed
+
+- The monitor shows POOLS directly under the title again, in compact and `--expand`: ALERTS and RUNNING come after the `suggest:` line and before RECENT, not above POOLS (0.26.0 moved them above POOLS, #430). The section order is one constant, `FRAME_SECTION_ORDER`, and the tests derive their expected order from it.
+
+## [0.26.1] - 2026-11-21
+
+### Fixed
+
+- The monitor title and stale-quota line no longer show a days-old age (for example cx X-30D 8d) after a successful refresh: a STALE pool of a peer that has a fresh reading is one the provider stopped reporting and no longer ages the peer (#426).
+
+## [0.26.0] - 2026-11-21
+
+### Added
+
+- `peerhub update --check` compares installed versions and packaged model defaults with available release metadata and the local Codex catalog. `peerhub update --plan` checks for running asks and prints blockers, store backup and upgrade commands, and resume hints. Both modes are read-only.
+- Rich terminal monitor frames link eligible `--query-file` inputs in RUNNING and RECENT to existing files inside the ask workspace. Monitor and human `diag quota` and `diag --live` show a refresh hint when quota readings are missing or over an hour old.
+- The [0.26.0 plan](docs/history/design/plan-0.26.0-2026-11-21.md) and [regression audit](docs/history/design/audit-0.26.0-regressions.md) document the release decisions and the behavior reviewed.
+
+### Changed
+
+- Terminal monitor watch refreshes quota automatically again when the newest reading for the selected peers is missing or over five minutes old, so an idle watch keeps the readings used by `diag` and `suggest` current. Use `--no-probe` to opt out. Snapshots and diagnostics read committed evidence.
+- Automatic watch, ask dispatch, and `peerhub suggest` share a per-store refresh lock. Ask dispatch waits at most one second for the refresh and proceeds quietly on failure. `suggest` gates on measured 5H usage at 90%, skips that gate for fresh provider-reported absence, and ranks eligible profiles by 7D PACE. Unknown quota ranks last and remains a fallback.
+- Publishing requires green full-matrix CI and verified reports for the exact release commit before live evidence validation. The release keeps its installed-wheel smoke checks and records the CI run URL with the evidence.
+- Batch query files use the selected store’s scratch directory (`.peerhub/tmp`) and are cleaned up when the batch exits. Capability-job spools support an explicit scratch directory and are cleaned up on orderly exit.
+
+### Fixed
+
+- An ag ask that returns `ask_denied_empty` after a `command` denial now tells the caller to request file reads with the read tool only.
+- Monitor watch retries a timed-out quota probe once. Both layouts retain a recent measured value after a timeout and show its age in a probe note.
+- Both monitor layouts give ALERTS and RUNNING space before RECENT and count unavailable pools while naming them inline. Only the newest ask per stream and peer can show live session details, including available context estimates from SESSIONS. Expanded output keeps the full store path in the header, explains unavailable quota windows, and restores the full sampled history when unbounded.
+- Continuous VT watches use the full alternate screen and print the final frame on exit. Finite watches keep their output on the normal screen, and the plain expanded Guide trailer respects terminal and link settings.
+- `peerhub guide` names explain topics and clarifies that batch `--dry-run` only validates. Ask receipts and alias notices require a stderr terminal in text mode and honor `PEERHUB_NO_RECEIPT=1`.
+- Profile aliases honor workspace reasoning effort, and `peerhub profile list` shows the catalog with stats marked unavailable when the store cannot be read.
+- Ask catch-up drops its preamble when that alone would exceed the prompt limit. A settled Codex ask can replay across packaged model or effort changes for the same request, profile, and execution scope.
+
+## [0.25.0] - 2026-11-20
+
+### Fixed
+
+- Profile stats, terminal ask receipts, and stream budget warnings use per-ask token counts. Session-cumulative counters contribute deltas from the previous delivery of the same session. A missing baseline or a counter reset leaves that metric unknown.
+- `peerhub profile stats` prints a compact table with token coverage and rounded token counts. `--json` retains the full measurements and per-metric coverage.
+
+### Added
+
+- `peerhub outcome <ask-id> accepted|rejected|retried` appends an outcome correction in the selected SQLite store. `peerhub profile stats [--json]` reports ask counts, per-metric coverage, reported usage, wall time, quota deltas per accepted answer, and measurement freshness. `peerhub profile check` checks model IDs against installed Codex and agy catalogs when available and flags profiles without a current measurement in 30 days.
+- Asks print a one-line terminal receipt on stderr. `PEERHUB_NO_RECEIPT=1` silences it. Resuming a stream over its configured budget prints a fresh-stream command with a handoff hint. Inlining a query file over 64 KB prints a warning and sends the full query.
+- Benchmark suite v1 (0.25.0 plan D10/A8) adds six fixed Python tasks and an offline runner for grading saved replies against hidden cases. The runner verifies all references and records versioned JSONL measurements with the effective profile settings for `peerhub profile stats`. [Benchmark instructions](docs/benchmarks/suite-v1/README.md)
+- `peerhub suggest --tier standard|effort|deepthink [--task review|code|read]` prints an ask command and a reason, with structured output via `--json`. It applies the 5H usage gate and ranks eligible profiles by 7D PACE.
+
+### Changed
+
+- `peerhub profile list` shows ask counts and stale measurements in `STATS`. Profile measurements reuse the existing Bridge evidence. SQLite adds outcome corrections and quota deltas with links to the source readings. Quota intervals require a single observed in-flight ask on the pool and comparable readings from the same reset window.
+- PeerHub prompt templates put the full fixed instructions before task and stream facts. Cache savings remain unproven until 0.25.0 telemetry shows them.
+- Monitor watch reads committed quota by default. Pass `--probe` to collect during watch. CLI dispatch for subscription peers on default accounts and `suggest` attempt a quota refresh only when the snapshot is missing or older than 15 minutes.
+- The monitor's `suggest:` line honors `suggest = false` in profile configuration, matching `peerhub suggest`.
+- `peerhub monitor` (#414): a child pool in POOLS (`└─ F-7D`, `└─ 3P-5H`, `└─ G-5H`) has its own bar, so it no longer looks like its parent: filled `▬` in the state colour and empty `╌` in dim, 20 cells with the same shrink rule (to 4 cells, then hidden); the ASCII form is `=` filled and `-` empty. A parent keeps `█░` (`#.`). The plain `--expand` QUOTA `[BAR]` column draws a child row the same way. An empty cell is never a space, so 0% still shows.
+- `peerhub monitor`: one `Guide` link (OSC 8) at the right end of line 2, in the compact and the `--expand` frame, in the rich view on a terminal only. It points at `docs/monitor.md` of the running version (`https://github.com/greatgc-flow/peerhub/blob/v<version>/docs/monitor.md`) and is left out of a development build (no tag to point at) and with `PEERHUB_NO_LINKS=1`. It is the first thing dropped on a narrow terminal, before any data, and is never cut. The width helpers (`visible_len` and the monitor's width functions) ignore OSC 8. The plain view has no link bytes; its `--expand` frame, printed whole (not height-bounded), ends with a plain `Guide: <url>` line. New page `docs/monitor.md` explains the whole screen; the README and `peerhub explain monitor-view` point at it.
+- Model refresh 2026-11-20 for claude 2.1.329, codex 0.171.0 and agy 1.5.13: observed versions and profile sources updated; one profile added. agy lists the new `gemini-4-neon-{low,medium,high,xhigh}` and `gemini-pro-orchestrator-neon`; their pools (G-5H, G-7D) are recorded as unverified in `[exact_model_pools]`, new profile `ag.neon` (gemini-4-neon-high). Hard benchmark (one run each): neon medium 98, high 100, xhigh 100 (383 s); `cx.effort` (sol 6.2 high) 100 in 48 s and `cx.astra` 100 in 37 s after the sanitizer fix.
+- `peerhub guide` (0.25.0 plan D5): now at most 1600 bytes of decisions only: which peer, which tier, the stream reuse rule, fresh votes, the batch cap, the timeout, how to treat an uncertain result, and one pointer line to `peerhub profile list` and `peerhub explain <topic>`. The profile table is gone (it was `peerhub profile list` all along). The rare hazards, the store and upgrade steps, the load limits, the cost side effects, the accounts rules, the discovery commands and the issue-report steps moved to six new `explain` topics, word for word: `ask-basics`, `writes-and-uncertain`, `store-and-upgrade`, `batch-and-load`, `discovery-commands`, `report-issues`; every earlier guide fact is reachable through `peerhub explain lessons`. The batch example and every doc now say `--max-parallel 3` (it was 2), from one constant (`RECOMMENDED_MAX_PARALLEL`).
+- Vote policy (0.25.0 plan D6/A5): a routine check is ONE reviewer; a consequential decision (release, schema, deletion, public API) is 3 independent peers with unanimity. Routine checks and all three votes always run fresh, even when a stream name is given; a named stream is for review rounds on one diff only. Reply template `VERDICT / BLOCKERS / NITS`, at most 300 tokens. It is text in the guide and in the existing topic `independent-peer-votes`; there is no new `vote` command (`batch run the batch response option` already runs votes).
+- Profile fields (0.25.0 plan D11/A9): four optional keys, validated in every config layer: `alias_of` (a deprecated alias takes the binding of another profile of the same peer), `effort_override`, `suggest` (default `true`; `false` = never recommended automatically) and `measurement` (`measured` default, or `unmeasured`). `cx.deepthink` is now an alias of `cx.effort` with effort `xhigh`: it resolves to the same model and effort as before, still works, and prints one stderr line when an ask uses it. `cc.deepthink`, `ag.effort` and `cx.deepthink` have `suggest = false`; every `ca`, `oa` and `ga` profile is `unmeasured` until it has a recorded measurement. `peerhub profile list` has a `NOTES` column (alias, not suggested, unmeasured) and `profile show` lists the four fields with their source layer; `--format json` carries them.
+- Freeze rule (0.25.0 plan D12): no further monitor cosmetics and no top-tier benchmark reruns until the 0.25.0 telemetry data exists (D1-D3).
+
+## [0.24.29] - 2026-11-20
+
+### Changed
+
+- `peerhub monitor` re-layout (#412), compact and `--expand`, plain and rich: the order is line 1 (`ATTN`), the title line (it carries `DB:<source>`; `--expand` prints the full path as one line near the end), `POOLS` with the `suggest:` line as its footer, `RECENT`, `RUNNING`, `ALERTS`, `LEADS`, `QUOTA`, `PEERS`, `EXECUTION`, `SESSIONS`, `USAGE`, the `CONTEXT` note; the compact frame stops after `LEADS`. `RECENT 130 (2 running)` lists finished asks only, newest first (a running ask stays in `RUNNING` and is only counted in the head). A compact row is `ok 3m cc.effort lead7 s-ab12 R u3 62k/6% c91% "reply"`: state, age since the end, profile, lead, name, `R` resume or `F` fresh, `u<uses>`, context, cache-read share and reply; a narrow terminal drops the cache share, then the lead, then the mode and uses, then the context (the name and the reply stay; text is cut by cell width). `--expand` shows the newest 8 as two lines: `ok 14:02-14:05 (3m12s) cc/opus-4 [high] lead7 s-ab12 gen2 R u3 ctx 62k/1M 6% now` and `in 41k out 2k cache r38k w3k 91% | ask "..." -> reply "..."`. The session values (mode, uses, generation, context) are those of the stream's newest session now; fresh, tombstoned and missing sessions show `-`, never 0, and `cx` and `ag` show `-` for the context. The read model joins them in the activity statement, so they do not depend on the `SESSIONS` sample and the query count is unchanged. The height bound still applies (two rows less than the terminal). Compact: rows shrink first, from the bottom up, then the lower sections go; the ATTN line, the title, the `POOLS` header and `RECENT`'s header with one row go last. `--expand`: RECENT is allocated before the sections below it (8 entries of two lines when the top with them fits, e.g. 37 rows at 118 columns; else one-line rows, then fewer rows, two at least), and those sections take what is left and go from the bottom up, with `+N rows hidden`; the ATTN line, the title, `POOLS`, the suggestion and RECENT's header with two rows are never dropped (from a height of about 20). The plain `--expand` frame no longer starts with ALERTS and a grouped ACTIVITY section: it has the rich frame's top, order and ladder (ASCII, no colour, QUOTA with the 8-cell bar), and its per-section allocation by severity is gone (the sections are cut from the bottom). JSON: ask rows gain `session` (`generation`, `execution_mode`, `uses`, `provider`, `context`; null when there is no joined session) and `tokens.cache_read` / `tokens.cache_write`; no field is removed. The old RECENT context estimate that the view joined from the `SESSIONS` sample (`ctx 2% est, 3m ago` on a row) is gone; the SESSIONS, CONTEXT and PEERS sections keep it.
+
+## [0.24.28] - 2026-11-20
+
+### Fixed
+
+- `peerhub monitor` now draws on the terminal's alternate screen (like `top`) and restores the screen on exit. In the VS Code terminal the pinned command line (sticky scroll) covered the first line (`ATTN`) of the live frame; there is no command line on the alternate screen (#410).
+
+## [0.24.27] - 2026-11-19
+
+### Fixed
+
+- `peerhub monitor` live and bounded frames now use two rows less than the terminal height, so the first line (`ATTN`) no longer scrolls off the top when the command line stays on screen (VS Code terminal, #408).
+
+### Changed
+
+- The `ag` recipe (`peerhub explain ag-recipe`) now says never to mention a shell fallback in an ag prompt: headless mode denies `command`, and a prompt that permits the fallback can end the turn with an empty reply (#406). Say "use only your file read tool; if a file cannot be read, say so".
+
+## [0.24.26] - 2026-11-19
+
+### Fixed
+
+- The reply sanitizer no longer turns `token = ...`, `password: ...` and similar assignments in a model's code into `[REDACTED]` (#398). An assignment to `api_key`, `token`, `secret`, `password` or `passwd` is redacted only when the value looks like a credential: a quoted value of 6 or more characters without spaces, or an unquoted run of 6 or more characters with a digit that is not followed by `(`, `{` or `[`. Residual risk: unquoted all-letter values, quoted values with spaces and short values are not redacted, and a digit-bearing identifier such as `value2` can be. It is not a secret scanner (see [accounts](docs/accounts.md)).
+
+### Changed
+
+- `peerhub monitor` (#400): a pool whose state is `n/a` (the plan does not report the window, or the provider disabled it) is never a row in POOLS or QUOTA, compact or `--expand`, plain or rich; the POOLS count is the rows drawn, QUOTA names each hidden pool after its peer's row (`(C-5H n/a)`, `(X-30D n/a)`), and `--show-quota-notes`, the suggestion line, PEERS, `diag quota` and JSON are unchanged. Aged, unknown and reset pools stay visible.
+- CLI audit (#401): `peerhub ask` with an unregistered peer is now a user error (`peer_not_found`, exit 1, it was `ask_unexpected_failure` with exit 2); `profile show` errors no longer begin with the Python class name; `monitor defaults show` prints a table (JSON only with `--json`); `account list` with no bindings prints `(no accounts)`; `peer get` and `stream show` print `-` for a missing value (it was `None`); every option has a help text and every `--json` says `Machine-readable JSON output`. JSON output is unchanged.
+
+## [0.24.25] - 2026-11-18
+
+### Changed
+
+- Model facts re-observed on 2026-11-18 for codex-cli 0.170.0 (`codex debug models`), agy 1.5.11 and Claude Code 2.1.327 (`defaults_revision` 2026-11-18.1, #396). `cx.effort` and `cx.deepthink` now use `gpt-6.2-sol` (high and xhigh) and `cx.astra` uses `gpt-6.2-astra` (high); `cx.standard` is unchanged (`gpt-6-luna`, low). The ag and cc profile models are unchanged and `ag.deepthink` stays `claude-sonnet-5-5-high`. The tier rule for ag deepthink now says it stays until a Gemini pro model with a proven quota pool exists. Ping results (`python -m tools.model_ping`, 2026-11-18): all 13 PASS, so every CLI profile `checked` date is advanced; for cx the ping proved model and effort, for cc and ag the model only.
+- Benchmark evidence (hard task, one run each, 2026-11-18): `gemini-4-hydrogen` and `gemini-pro-orchestrator-g1-pro` scored 100/100, which is single-run noise territory. Their pools stay `unverified` (`gemini-pro-orchestrator-g1-pro` is new in `exact_model_pools`, A-7D; the four `gemini-4-hydrogen-*` entries got `checked` 2026-11-18), so no profile uses them yet. The three cx profiles were run on the same task after the cx weekly reset (two runs each): the two uncorrupted replies (`gpt-6.2-sol` high, `gpt-6.2-astra` high) scored 100/100 in 67 s and 46 s; the other four replies were corrupted by the reply sanitizer, which turned `token = ...` in the model's code into `token = [REDACTED]` (scores 0 to 14; #398), so they say nothing about the models. Cards say `hard 2026-11-18: 2 of 6 valid, #398`.
+
+## [0.24.24] - 2026-11-18
+
+### Changed
+
+- `peerhub monitor` (#394): a section that reads a capped sample says so (`sample N/M` in the head of EXECUTION, SESSIONS, USAGE and CONTEXT; M only when it was counted), EXECUTION labels its certainty counts "sample only" and prints the running asks from the leases, and USAGE and CONTEXT are partial when the sessions they come from are. PEERS lists up to 8 peers (all six built-in peers) and says `showing N of M peers` when capped. QUOTA lists the peers in POOLS' order. The two dates have two labels: `Model facts: profile defaults rev ... (date)` and `Facts: ... (version check <date>)`. The legend says that n/a means the plan no longer reports the window (`diag quota` may keep an older value). The cc Fable window F-7D is limited by C-7D in POOLS, QUOTA, `suggest:`, `diag quota` and `diag readiness`: with both fresh, LEFT is the lower of the two, and when C-7D is lower the reset is the nearer of the two and PACE and state are C-7D's (the worse state; a fresh exhausted C-7D is `blocked`); F-7D's own value stays in the POOLS note. JSON gains only optional fields (`sample_total`, `peers_total`, `sample_size` and `truncated` in usage and context, `effective` in `diag quota`, `limited_by` and `own_remaining` in `diag readiness` pools).
+- `peerhub session list` prints LAST_SEEN as UTC time (`2026-11-18 04:25:31Z`) instead of epoch seconds; `--json` is unchanged.
+
+## [0.24.23] - 2026-11-17
+
+### Changed
+
+- `peerhub explain ask_denied_empty` and the `denied_empty` row of `docs/guidance-reference.md` say what `denied_actions` holds (#391). For ag it reports only the tool names, for example `command` or `read_file`: the path or command of a denied action is intentionally not read, because a command line can hold secrets, so PeerHub cannot show it. For cc each entry is `Tool: detail`, or just `Tool` when the detail is absent; secrets are redacted before the detail is cut to 120 characters, and `...[truncated]` is appended when it is cut. The old text promised "names or commands" for every peer. The text now points to the order of causes in `peerhub explain ag-recipe`. Only guidance output changes; stored data and JSON fields are unchanged.
+- Lesson `ag-recipe` (#391): a prompt path is not glob-expanded, and an attempt to read a literal `*` path can be denied; the order of causes now has allow-list scope (agy's `permissions.allow` read roots and shell rules: reads outside the `-w` root, `grep`/`cat` and unlisted CLIs are denied headless) in place of "a shell command not allow-listed"; without matching rules ag cannot run commands and cannot read outside its workspace, so give it inline text and take its text answer.
+- Lesson `cx-sandbox-and-prompt-hygiene` (#391): cx sandbox lanes cannot open the peerhub store, so reader asks must be launched by the orchestrator; for long cx asks use checkpoint receipts and a silence timeout, because `runtime_error` can leave partial edits.
+- `CONTRIBUTING.md` release steps (#390): a full-matrix job (seen on Windows with Python 3.11) can reach the 60 minute limit and is cancelled, which fails `ci-pass`; `gh run rerun <RUN-ID> --failed` repeats only the failed and cancelled jobs. The release target is the 40-character commit id.
+- Not built (#391): a check of agy's settings by PeerHub. PeerHub does not own that settings schema.
+
+## [0.24.22] - 2026-11-17
+
+### Fixed
+
+- Live monitor frames anchor each logical line to its screen row. On a terminal that draws rich glyphs wider than expected, wrapping no longer accumulates from one row to the next and pushes the first `ATTN` line off the screen. Shorter redraws still erase old rows. Simulated wide-glyph terminals cover this failure; this is not a measurement of a particular Windows console.
+- The compact and rich expanded `POOLS` views show configured weekly pool dependencies, including `cc F-7D` under `cc C-7D`. A fresh exhausted parent marks a usable child `blocked`, while preserving the child's measured remainder, reset and pace. The parent reason stays visible, and the rich expanded `QUOTA` state agrees with `POOLS`. Stale, unknown, reset or ambiguous parent evidence is not reported as a current block. Quota collection, profile eligibility and JSON evidence are unchanged.
+
+### Changed
+
+- Quota notes such as `not reported by plan pro` and `disabled by provider` are hidden by default in compact and expanded output. The `n/a` state and family stay visible. Add `--show-quota-notes` to display those explanations; this does not hide actionable dependency blocks or collection errors.
+- The `LEADS` header names its list entries and found sessions separately, for example `LEADS 2 entries | 1 session found`. Expanded output retains earlier caller entries with no session; compact output retains entries with a session or running ask. The first-line lead count still means distinct callers attached to open asks. A found session is not necessarily confirmed alive. Collection, stored data and JSON counts are unchanged.
+
+### Added
+
+- `peerhub monitor --compact` explicitly selects the existing default layout. It is mutually exclusive with `--expand`. Both layout flags and `--show-quota-notes` apply to human output and reject `--json`.
+
+## [0.24.21] - 2026-11-17
+
+### Added
+
+- `docs/api-credits.md` (#386): where to read the balance of each API by hand, why PeerHub cannot, and what the account-side answers (402 or 429 with `RESOURCE_EXHAUSTED`) mean; measured, reported and vendor statements are kept apart.
+
+### Changed
+
+- `peerhub monitor --expand` in the rich view (#388) looks like the compact frame, with the quota on top. Before, it was a third layout: plain pipes on line 1, a `PeerHub Monitor | <status> | <time>` title, ALERTS and ACTIVITY first, and the QUOTA table (8-cell bars, `THREAT`/`ON_PACE` words) only after them, at line 208 of 558 on a store measured with `--snapshot --view rich --expand`.
+  - The frame starts exactly as the compact frame does: the pill line, the header line, `POOLS` and the `suggest:` line. `POOLS` lists every pool: there is no cap and no `+N pools` line, and a 5-hour row that does not bind is listed under its 7-day pool too. The suggestion wraps without a cap. The header no longer says `Fields hidden · --expand`.
+  - One line with the store follows (`DB:env (<path>)`; it wraps on a narrow terminal and is never cut), then the detail sections in one order: ALERTS, RUNNING, LEADS, QUOTA, PEERS, EXECUTION, SESSIONS, USAGE, CONTEXT, any other selected group, and RECENT last. The legend and the coverage footer end the frame as before. The frame's own title line is gone.
+  - QUOTA details: the STATE column is the state of the POOLS row (the same glyph, word and colour), a new FORECAST column carries the projection (`threat`, `on_pace`, `safe`, `insuff`), and the 8-cell bar column is gone. The legend line is `FORECAST: insuff=insufficient projection data; threat=exhausts before reset` (it was `STATE: INSUFF=...`), and the legend's `BAR` line no longer has the even-burn sentence. An evidence state that the state word does not name has a note (`cc F-7D evidence UNKNOWN; next: peerhub observation refresh --peers cc`). ACCOUNTS, the reset credits and the notes are kept.
+  - Every section head is a rule (`── RUNNING 4 · ag 1 cc 2 cx 1 ───`, `── QUOTA [OK] · measured remaining ───`), and the entries have the compact markers with every field kept: a RUNNING entry starts with `►`, `!`, `×` or `?`, a RECENT entry with its state dot, and a lead's `ctx` has its meter. The rows of a section join their fields with ` · `, not ` | `.
+  - One width rule: every line of `--expand` uses the terminal width less one column (the compact frame still stops at 100 columns). Very narrow terminals get fitted lines instead of `Narrow; use >=20 columns`.
+  - `NO_COLOR` keeps this layout without colour (the pill line no longer depends on colour), and output that cannot show Unicode gets the same layout with ASCII glyphs. One palette: the old SGR codes `31`, `32`, `33`, `1;31` and `2` are no longer printed.
+  - On a terminal of bounded height the frame keeps its own top and ends with `+N rows hidden` and the `peerhub monitor --snapshot --group all --expand | more` command (then the coverage line when there is room); a section head never stands alone before that line. A group that failed starts with the class of its error in the unbounded frame too.
+  - Unchanged: the compact frame, `--json`, and `--view plain --expand`, which is byte for byte the 0.24.20 output (pinned by `tests/communication/fixtures/monitor/plain_expand_v0_24_20.json`). The lesson `monitor-view`, the README and `docs/implementation/OBSERVATION_PROBES.md` describe the new frame.
+
+## [0.24.20] - 2026-11-16
+
+The Gemini API peer `ga` treats a depleted prepay balance as a provider limit (#384; decided unanimously by cc, cx and ag). PeerHub says what each peer needs and where its official page is (#385).
+
+### Added
+
+- What each peer needs, in one place (#385). `cc`, `cx` and `ag` need the `claude`, `codex` and `agy` CLI, signed in; `ca` needs the `ant` CLI, signed in with `ant auth login`; `oa` and `ga` need a key in an environment variable. Only the peers that are used need anything.
+  - No automatic install: PeerHub never downloads or runs an installer. A vendor's installer is a script from the network that differs per system and changes over time, so PeerHub says exactly what is missing and where the official page is.
+  - A new lesson, `peerhub explain setup` (also in `docs/lessons.md`): one row per peer with what it needs, the official page, the sign-in step and the check (`claude --version`, `codex --version`, `agy --version`, `ant --version`; for a key: the variable is set in the environment of the process that runs PeerHub, never on a command line or in a file for PeerHub). Links only, no install commands. The `ant` row also names the page with the Windows binaries, and the `oa` and `ga` rows the pages where a key is made.
+  - The README section "Install" has the subsection "What each peer needs" with the same table, and `peerhub guide` has one line that points to the lesson (58 lines in all).
+  - The messages name the next step. A missing tool: `claude executable not found: install it and sign in (peerhub explain setup)`, the same for `codex` and `ant`, and for `agy` after `cannot determine agy stdin support:` (0.24.19: `claude executable not found`). A missing key: `set OPENAI_API_KEY (peerhub explain setup)` or `set GEMINI_API_KEY (peerhub explain setup)` (0.24.19: `set OPENAI_API_KEY`, `set GEMINI_API_KEY`). The outcome (`failed_not_started`), the exit status and the classification by `peerhub explain` are unchanged.
+  - Not built: a check command that lists per peer whether its tool is on PATH and whether its key variable is set.
+
+### Fixed
+
+- `ga`: an HTTP 402 answer with the status `RESOURCE_EXHAUSTED` is a provider limit, exactly like 429 with `RESOURCE_EXHAUSTED`: the ask ends `not_executed` with the reason `quota_exhausted` and no reset time, and the message is kept (#384).
+  - Measured on 2026-11-16 04:24Z with one key, after the billing setup of the key's project changed: every model answered HTTP 402 in 0.3 to 0.4 s with the status `RESOURCE_EXHAUSTED` and the message "Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing. Learn more at https://ai.google.dev/gemini-api/docs/billing#prepay." The prepay balance is managed in Google AI Studio.
+  - 0.24.19 ended such an ask `uncertain` with the message `ga: HTTP 402: RESOURCE_EXHAUSTED: Your prepayment credits are depleted...`.
+  - Now it ends `not_executed` (`quota_exhausted`) with that same message. Every other row of the error table is as it was: 402 with another status name or without one stays `uncertain`, and so does a pair that contradicts itself (for example 500 with `RESOURCE_EXHAUSTED`).
+  - Documentation: the README section for the API peers, the error table in `docs/adapters/README.md` and the lesson `api-peers` name the pair and the measurement.
+- `python -m tools.release_notes --version X.Y.Z` writes the section as UTF-8 bytes with LF line endings on every platform. It used `print`, so a redirect on Windows wrote CRLF, and a release body made from that file differed from the CHANGELOG section by its line endings. CONTRIBUTING (step 3 of the release) says so.
+- The lesson `monitor-view` said that `--expand` "gets only the pill and the rules". The pill is drawn only with colour and the section rules always: the lesson now reads "gets only the pill (with colour) and the rules (always)".
+
+### Changed
+
+- `AGENTS.md` and `CONTRIBUTING.md` no longer quote a passed count of the full suite: it grows with every release and depends on the installed extras.
+
+## [0.24.19] - 2026-11-16
+
+The Gemini API peer `ga` (#381). The design was agreed unanimously by cc, cx and ag.
+
+### Added
+
+- A third builtin API peer, `ga`: the Gemini API (#381). Like `ca` and `oa` it answers one text question per ask, is paid from API credits and has no quota pool. What is not named here is as for `oa`: one call per ask, never retried, no tools, no files, one ask per stream, no `--writable`, no `--effort`.
+  - Setup: put the key in the environment variable `GEMINI_API_KEY`. It is read at the call and sent only in the `x-goog-api-key` header, never in the URL. It is never accepted on the command line or from a file, never stored or printed, and removed from any error text. Without it the ask is `failed_not_started` (`set GEMINI_API_KEY`). `GOOGLE_API_KEY` is not read.
+  - One HTTPS request to `https://generativelanguage.googleapis.com/v1beta/models/<model>:generateContent`. The host is fixed. Proxy variables are ignored, redirects are not followed and TLS is always verified. `--timeout-seconds` is a total over the whole call.
+  - Profiles: `ga.standard` (gemini-3.5-flash-lite) and `ga.effort` (gemini-3.6-flash). There is no deep profile: use a stronger model with `--model <id>` when the key has quota for it. Measured on 2026-11-16 with one key: `ga.standard` answered through PeerHub, and gemini-3.6-flash answered 4 of 4 calls (1.6 s to 17.5 s). gemini-3.8-flash answered 1 of 10 tries (HTTP 503 `UNAVAILABLE` twice, no answer within 40 to 90 s seven times), so it is not the `ga.effort` model; use it with `--model gemini-3.8-flash`. This says which model answered for that key, not which model is better: no benchmark was run through the API, and every pro-class model answers 429 for that key, so the result may be particular to that key's tier. `--model` must match `^gemini-[a-z0-9.-]{1,64}$` as a whole. A custom peer uses `--adapter ga`.
+  - Replies up to 32,000 output tokens. A Gemini model counts its thinking against the output limit: a real call with a limit of 20 tokens ended at the limit without any text.
+  - Outcomes: the finish reason `STOP` is `delivered` (empty text, or a reply that only thinks, is `delivered` with `empty_response: true`). `MAX_TOKENS` is `truncated`. Any other finish reason is `incomplete` with the reason, and so is a blocked prompt (no candidates and a `promptFeedback.blockReason`). Thinking parts are never part of the reply text. A reply of the wrong shape is `uncertain`, and so is an HTTP 200 answer that carries an `error`.
+  - Usage: `input_tokens` is the prompt count, and `output_tokens` is the reply plus the thinking. When the answer has no usable counts, the usage is left out. It is never shown as zero.
+  - Error answers go by the HTTP status and the status name in the error together. HTTP 429 with `RESOURCE_EXHAUSTED` is `not_executed` with the reason `quota_exhausted` and no reset time: Google uses it for a rate limit and for a spent or missing quota alike. These are `failed_not_started`: 400 with `INVALID_ARGUMENT` or `FAILED_PRECONDITION`, 401 with `UNAUTHENTICATED`, 403 with `PERMISSION_DENIED`, 404 with `NOT_FOUND`, 413 with any name, and 400, 401, 403, 404, 413 or 429 without a name. Every other pair is `uncertain`, for example 500 with `RESOURCE_EXHAUSTED`, or any 5xx.
+  - `peerhub batch run` accepts `ga` tasks; a task with `writable: true` is refused. `peerhub guide` names `ga`, and its load line gives `ga 3` (advice; nothing enforces a cap). The `ask` help lists `ga`.
+  - Live canaries in the canary stage only, outside the release evidence: `python -m tools.live_gate --yes --only canary --peer ga` runs `ga.standard` and `ga.effort`, one real call each. Both are skipped with `LIVE-GA-KEY-MISSING[env=GEMINI_API_KEY]` when the key is not set.
+
+### Changed
+
+- `oa` and `ga` share one HTTP exchange: reading the key, checking it as a header value, the sanitizer, the worker thread with one deadline and the mapping of failures. Each peer keeps three parts of its own: the name of the key variable, the request and the reading of the answer. The behaviour of `oa` did not change, and its tests pass as they were.
+- The output limit is per peer class: 16,000 tokens for `ca` and `oa`, 32,000 for `ga`. The request and the `truncated` message use the limit of the peer, and `peerhub explain truncated`, the result-status table and the lesson `api-peers` name both limits.
+- `peerhub guide` shows one more profile row (10 profiles, then the `+N more profiles` line; 57 lines in all), so that `ga.standard` does not push `cx.effort` out of the table.
+- A message names the new adapter: `register this peer with --adapter cx, cc, ag, ca, oa or ga before asking it`.
+- Documentation: the README section for the API peers covers `ga` and answers the question about the credit balance. It also says that an API key in the environment is visible to every peer process (an account-bound cc or cx peer gets no `OPENAI_*` variable): with the Codex and agy CLIs logged in with an account, an invalid key in the environment did not change the answer (measured with codex-cli 0.169.0 and agy 1.5.9; this does not tell "ignored" from "tried, then fell back"), so set the keys only where the API peers are used. The lesson `api-peers`, `docs/adapters/README.md` (section 4), `docs/guidance-reference.md`, `CONTRIBUTING.md` (the canaries) and `docs/STATUS.md` are updated.
+
+### Not included
+
+- Usage totals and the credit balance. The balance cannot be read: none of the three APIs gives it to the login or key that PeerHub uses. The Claude cost and usage reports need an admin key and report spend, not the balance; the OpenAI cost report needs a key with a usage scope, and the credit grants are readable in the browser only; for a Gemini API key no balance endpoint is known. Read the balance in the Claude Console, the OpenAI Platform or Google AI Studio. A usage total is not built either. A 30-day total would be a scan over every delivery row with JSON extraction, because each API ask is its own stream and there is no index by peer or time. Truncated and incomplete asks have usage but no end time. And a total would be per store, not per key.
+- A money estimate, admin keys, Vertex AI, streaming, tools, images and thinking-level settings.
+- Removing API keys from the environment of an unbound `cx`, or of `ag`: a CLI that is logged in by an API key in the environment must keep working.
+
+## [0.24.18] - 2026-11-16
+
+API peers `ca` and `oa` (#378), the index for `peerhub diag running` (#330), the quota first and a new rich look in `peerhub monitor`, and the remaining items of #376. The plan was agreed unanimously by cc, cx and ag; every item of #376 is done or dropped with its reason below.
+
+### Added
+
+- Two builtin API peers for votes, text reviews and documentation checks that should not spend the subscription pools of cc, cx and ag (#378). They are paid from API credits. They have no quota pool, so they never appear in POOLS, `suggest:`, `peerhub diag readiness`, `observation refresh` or the accounts; PeerHub shows no credit balance (no source for it is known).
+  - `ca` is the Claude API through the `ant` CLI. Sign in once with `ant auth login`; PeerHub never reads, stores or prints a credential. It runs `ant messages create --format json` with the request on stdin, and removes every `ANTHROPIC_*` variable from the environment of `ant`, so the call uses the `ant` login and the official endpoint. Profiles: `ca.standard` (claude-haiku-5-5), `ca.effort` (claude-sonnet-5-5), `ca.deepthink` (claude-opus-5-5).
+  - `oa` is the OpenAI Responses API: one HTTPS request to `https://api.openai.com/v1/responses`. The key comes only from `OPENAI_API_KEY`, read at the call; it is never accepted on the command line or from a file, and it is removed from any error text. `OPENAI_BASE_URL` and proxy variables are ignored, redirects are not followed and TLS is always verified; a network that needs a proxy is not supported. `--timeout-seconds` is a total over the whole call (connecting, the headers and the body); `--silence-timeout-seconds`, when given, limits one network operation. Profiles: `oa.standard` (gpt-6-luna), `oa.effort` (gpt-6.1-sol), `oa.deepthink` (gpt-6-astra).
+  - Limits: one ask is one API call, never retried. No tools, no files, no workspace access and no session: put the text in the prompt. One ask per stream: without `--stream`, every ask gets its own stream `peer:<peer>:<request-id>` (other peers keep `peer:<peer>:chat`), and the text output prints it as `stream: peer:ca:<request-id>` before the `session:` line. Replies up to 16,000 output tokens; prompts up to 1,000,000 bytes. `--model` must match `^claude-[a-z0-9.-]{1,64}$` (`ca`) or `^gpt-[a-z0-9.-]{1,64}$` (`oa`). A custom peer uses `--adapter ca` or `--adapter oa`.
+  - Refused before anything is stored or sent, with the code `request_rejected` and exit status 2: a model that does not match, no `--profile` and no `--model`, `--effort`, `--writable`, and any other record on the stream (`ca is stateless; use a new stream`), whether another ask or a record put there some other way. Only the same ask may come again: the same request-id and the same author (`--author-peer`) replay the stored result; another author with that request-id is refused.
+  - The `@` rule: `ant` replaces a string that starts with `@` by the content of that file. The text that PeerHub sends to `ant` always starts with the fixed line `PeerHub ask (text only, no tools, no files).`, so a prompt whose first line is `@<path>` is sent as literal text. A real call on 2026-11-15 returned the literal path and not the file's content.
+  - Outcomes: a complete reply is `delivered` (empty text: `delivered` with `empty_response: true`). A reply cut at 16,000 output tokens is `truncated`; a reply that ends for another reason (for example a refusal) is `incomplete`. Both exit with status 1, keep the text in `partial_response` and store no response. A credit balance that is used up is `not_executed` with the reason `quota_exhausted` and no reset time. `ant` not on PATH, no `OPENAI_API_KEY`, and an HTTP 400, 401, 403, 404, 413 or 429 answer with an error object are `failed_not_started`. Without a valid `ant` login the API answers HTTP 401 `authentication_error` (measured with `ant` 2.9.0), and the message says `ant is not signed in or its login expired (run: ant auth login)`. Anything else (5xx, a timeout, a broken answer) is `uncertain`; so is a reply of the wrong shape (`ca`: `content` must be a list of objects and a text block's `text` a string; `oa`: `output` must be a list of objects with a `type`, a message's `content` a list of objects and an `output_text` block's `text` a string) and an `oa` answer that is `completed` but carries an `error` object. If an ask is interrupted after its `truncated` or `incomplete` result was stored but before it was acknowledged, repeating the same request returns that saved status with `partial_response` (not `blocked_uncertain`), without a new call.
+  - Guidance entries `truncated`, `incomplete` and `request_rejected` (`peerhub explain <code>`; also in `docs/guidance-reference.md`).
+  - `peerhub batch run` accepts `ca` and `oa` tasks; a task with `writable: true` is refused, and `truncated`, `incomplete` and `request_rejected` are reported as FAILED.
+  - `peerhub guide` has a line for the API peers, and its load line gives `ca 3/oa 3` (advice; nothing enforces a cap).
+  - Live canaries in the canary stage only, outside the release evidence: `python -m tools.live_gate --yes --only canary --peer ca` (or `oa`). `ca`: one reply and one `@` check. `oa`: one reply, skipped when `OPENAI_API_KEY` is not set.
+- The estimated context of cc asks (#376). After a cc ask the session receipt fills its existing fields: `last_input_tokens` (input, cache read and cache creation tokens of the last main-chain assistant message), `context_window` (the model's `contextWindow` in the result) and `context_pct`, with the source `cc.stream.context`. It is an estimate of the occupancy at the end of that ask, with its time (`observed_at`), and carries `state: "ESTIMATED"` in `peerhub session list --json` and `session show --json` (`latest_telemetry.context`). It stays unknown when the model key is not exact, the stream was cut or too large, the usage of that stream was not measured, or the tokens exceed the window. No receipt key was added (receipt schema 3). The `session.telemetry` object of an ask result is unchanged. cx and ag asks stay unknown (see below).
+- `peerhub monitor --expand` shows that estimate as `2% est, 3m ago`: on the row of the newest ended ask of each stream and peer when that ask produced it (the estimate was read at or after the ask started; it comes from the session of the same stream and peer with the highest generation, when the `sessions` group is selected). An ask that failed before it started or ended without a reading shows none, nor does an earlier ended ask, a running ask or a superseded row. It also shows as the last field of a SESSIONS row, as a CONTEXT row (`cc 2% est, 3m ago ... | 20,113 of 1,000,000 tokens`, never labelled `MEASURED`) and on the PEERS line; in these three places `age ?` replaces the age when the time of the estimate is unknown. A legend line explains `CTX est`: the estimated context of a cc session at the end of its last ask, not a live measurement. The compact frame does not show it.
+- `alert_sources.capacity` in the JSON frames can be `unknown`: at least one 7-day pool that the provider is expected to report exists, none is fresh and none is stale (all unknown or in error). A 7-day pool that the provider does not report or has disabled does not count. The pool rows keep their own state. Line 1 then says `OK? (quota unknown)` (it combines with other sources, for example `OK? (asks not read; quota unknown)`), and `--expand` lists `source capacity: unknown (no 7-day pool has a number)`.
+- An index for `peerhub diag running` (#330): `idx_bd_scope_claim_generation` on `bridge_deliveries(stream_id, peer_id, claim_generation)`, created with `CREATE INDEX IF NOT EXISTS` when the Bridge sets up the store. The schema version stays 4, so an older PeerHub (0.24.12 was checked) keeps using the same store beside this one, and the index stays after a downgrade. On a copy of a real store the index was built in 0.013 s for 3,482 deliveries. A store without the index still gives the right rows; it is only slower. The earlier plan to wait for the next schema change is superseded.
+
+### Changed
+
+- The compact frame of `peerhub monitor` puts the quota first, in both views: line 1, line 2, `POOLS`, `suggest:`, `RUNNING`, `LEADS`, `RECENT` (0.24.17 printed RUNNING, LEADS, RECENT, the suggestion, then POOLS). What is cut first on a small terminal is unchanged: pool rows still go after the recent, lead and running rows. The plain view (`--view plain`, and pipes) prints the 0.24.17 text in the new order, ASCII and without colour.
+- A new rich view (`--view rich`, the default on a VT terminal), in the same budget of 24 lines, 99 columns (100 minus the autowrap column) and 8,192 bytes with the colour codes counted:
+  - Line 1 starts with a status pill (` OK ` green, ` OK? ` yellow, ` ATTN n ` red) and separates its facts by a dim ` · `; the time stands at the right edge when there is room. Line 2 is dim.
+  - Section heads are rules that keep their content and never add a line: `── POOLS 5 ─ STATE ─── LEFT  RESET  PACE  FAMILY ───`, `── RUNNING 2 · ag 1 cx 1 ───`.
+  - A POOLS row has a state glyph beside the state word (`●` ok, `▲` fast, `▼` low, `×` out, `○` aged, reset, n/a or `?`) and a bar of 20 cells. The state, the bar and the PACE arrow share one colour: green above 50 % left, yellow above 25 %, orange above 10 %, red at 10 % or less or for a pool that is out or threatened, dim for an aged, unknown, reset or n/a pool. The bar shrinks, then goes, before a column drops.
+  - RUNNING rows start with `►`, `× gone`, `! overdue` or `?`; LEADS rows show the context as a meter (`ctx ■■□□□ 46%`, red with `!` at 80 % or more); RECENT rows start with a coloured dot and their state.
+  - Colours come from the 256-colour palette with semicolon SGR codes only; `COLORTERM` changes nothing. `NO_COLOR` keeps the rich layout without colour. Output that cannot show Unicode gets ASCII glyphs. `--expand` keeps its content and gets the pill (with colour) and the rules (always). `--json` is unchanged.
+- Line 1 and POOLS come from one payload per redraw: `min quota` on line 1 is taken from the same aged rows that POOLS draws, and the `REFRESHING` and `STOPPED` frames count the elapsed time too, so the two never show different moments (#376). On a live terminal `--expand` does the same: `min quota` on its line 1 comes from the pools as they are at each redraw.
+- Caller identity (#376): an unknown value (`host`, `ns`, `ask_pid` or `ask_created` is null, on either side) never counts as the same process, so such an ask writes its own `caller` row. A caller without a readable creation time therefore writes one row per invocation instead of one per process.
+- Lead sessions with the same session id (#376): an unreadable transcript is counted once in `unreadable` per folder and session id, and a kept row whose process could not be confirmed is replaced, in its place in the list, by a later file of the same id whose process is confirmed. A confirmed row is never replaced.
+- Model facts re-observed on 2026-11-15 for codex-cli 0.169.0 (`codex debug models`), agy 1.5.9 and Claude Code 2.1.325: every profile's model still exists and no profile changed (`defaults_revision` 2026-11-15.1).
+- Messages name the new adapters: `register this peer with --adapter cx, cc, ag, ca or oa before asking it`, and the `ask` help lists `ca` and `oa` as built-ins.
+- Documentation: the README describes the new order and look of the monitor with an uncoloured example frame, has a section for the API peers and says what is and is not known about the context of asks, the lesson `api-peers` is new and `monitor-states` mentions them, and `docs/STATUS.md`, `CONTRIBUTING.md` (the API-peer canaries) and `docs/adapters/README.md` are updated. Local path examples in tests, in `CONTRIBUTING.md` and in a tool comment are neutral now.
+
+### Fixed
+
+- A store that never had a quota refresh (no observation tables) is no longer an error for `peerhub monitor` (#376). It exits 0 without `[diag_unavailable]` (was 4), in the human view and with `--json`. The frame shows `POOLS 0` with `no quota evidence; next: peerhub observation refresh`, and line 1 stays `OK? (quota, accounts, facts not read)`. In JSON, `groups.capacity` is `{"status": "OK", "data": {"observations": [], "reset_credits": [], "sample_size": 0, "truncated": false}}` with its coverage read complete (was `status: "ERROR"`, `data: null`, coverage `unavailable`), `errors` has no `capacity` key (was `"capacity": "OperationalError"`), and the top-level `status` is `OK` when nothing else failed (was `PARTIAL`); `alert_sources` (`no_evidence`), `alerts` and `min_quota` are unchanged. Damaged or partly missing observation tables still exit 4, an incompatible schema 6.
+- The human monitor no longer stops on an older quota sample whose stored payload is not valid JSON: the export query is guarded with `json_valid`, as the capacity query already was (#376).
+- Four tests that failed under heavy machine load and passed alone are load-proof (#376). The two tests that proved the account probes overlap now use a barrier instead of comparing wall-clock time with sleeps. The cancel test writes its pid file through a temporary file and a rename, and checks the processes by their creation time, because Windows can give a freed pid to a new process. The hung-probe test checks the wait it allows (the deadline plus one second) and that the refresh returns while the probe still hangs, instead of the time of the whole refresh.
+- #373 follow-up, measured with one small real call each on 2026-11-15: codex-cli 0.169.0 (`exec --json`) writes U+2028, U+2029 and U+0085 raw inside its JSON lines, so the fix of 0.24.16 matters; for Claude Code 2.1.325 the result is open (the model did not emit the characters in two attempts); through agy 1.5.9 the stored reply kept U+2028 and U+2029, and U+0085 came back as U+2026.
+
+### Not included
+
+- The context of cx and ag asks: not implemented. The cx rollout file has it; for ag it was not measured.
+- Codex and agy lead sessions: not measured; their discovery is not implemented.
+- An alert when a lead's context is nearly full: dropped, as decided for 0.24.17. Claude Code compacts by itself; the `!` mark in the row stays.
+- A progress signal while an ask runs: dropped. The adapter waits for the provider process between `started` and its exit, so there is no event in between to write without rebuilding the delivery loop. Every event would extend the lease, so a dead ask would look alive longer; a failed write would become a new way to abort a running ask; and the monitors of 0.24.16 and 0.24.17 would show such an ask as `unsure`. RUNNING already shows the elapsed time, liveness and overdue.
+- Measurements of lead sessions on Linux and macOS, of IDE and desktop sessions, of `/clear` and of a plan window smaller than the model's maximum input: they cannot be measured here, and the README lists them as not measured.
+- A credit balance in the monitor, and `claude -p` on API credits: no source for the balance is known, and `claude -p` on credits needs a stored API key.
+- Feeding the cc quota rows from Claude Code's status line: dropped. The quota probe already measures those pools.
+
+## [0.24.17] - 2026-11-15
+
+Lead sessions of Claude Code in `peerhub monitor` (#376; design v5, approved by cc, cx and ag). Codex and agy lead sessions and the context of asks are not part of this release (#376).
+
+### Added
+
+- A `LEADS` section in the compact frame, between RUNNING and RECENT, read from Claude Code's own local files; nothing is stored and no model is called. A row has, from the left: the label (cut to 16 characters), the state (`busy`; `?busy` when it is not known that the process is alive; `?` when the state is unknown; `-` when a lead has no session), the age of the last activity, `ctx` (`ctx 11%`; `ctx 106k` when the window of the model is unknown; `ctx ?` when the tokens are unknown; a `!` at 80 % or more), the running asks, the model and the session title. Narrow terminals drop columns from the right (title, model and run) so that `ctx` stays. At most three rows show, then `+N leads (--expand)`.
+- The `LEADS` header has these forms: `LEADS n` (leads with a session or a running ask), `LEADS n | partial (1 unreadable, 2 not read)`, `LEADS n | read failed`, and `LEADS ? | partial (...)` or `LEADS ? | read failed`: the count is `?` whenever the read was not complete and no row can be shown. An unknown state or context shows `?`; an unknown age or model shows `-`; a missing title is left out. The section is left out only when no lead has a session or a running ask and the read was complete.
+- `--expand` prints every field of every lead: the tool and the short id, the state and since when, the age of the last activity, alive or `alive ?`, the process id, the entry point, the Claude Code version, the start time, the model, the context tokens against the maximum input of the model, the running asks, the asks of the last 24 hours, the last ask, the session name, the working folder, the title, the first line of the last prompt and the last line of the last assistant text. A lead without a session says `no session found` (its Claude folder may not be registered) or, for a caller that is not Claude Code, `not a Claude Code lead`.
+- JSON (schema 2.0, additions only): `groups.activity.data.leads[].session` (an object, or null) and `groups.activity.data.leads_read` (`state`: `read`, `partial` or `error`, with `unreadable` and `not_read`).
+- Registration: PeerHub reads the Claude Code folder of the user (`CLAUDE_CONFIG_DIR`, else `~/.claude`) and the folders named in `PEERHUB_LEAD_DIRS` (separated by `;` on Windows and `:` on POSIX; at most 8 folders in all). Nothing else is opened, and no path is taken from the store or from the content of a file. A link or junction below a registered folder is not followed.
+- `PEERHUB_MONITOR_TEXT=off` also hides the session name, the title, the last prompt and the last assistant line. Strings from the files are cleaned and the secrets known to the environment are removed before they are cut or shown.
+- Liveness: `alive` is confirmed on Windows only, by the exact creation time of the process that the session file records. On Linux and macOS (not measured) and where the process cannot be inspected the state carries the `?` flag (`?busy`). A session that cannot be checked is shown only when its transcript was written in the last 24 hours.
+- No new alert: line 1 and `counts.leads` are as in 0.24.16. A context at 80 % or more is marked `!` in the row only, because Claude Code compacts by itself.
+
+### Changed
+
+- The README, the lesson `monitor-states` and `docs/STATUS.md` describe the LEADS section, what was measured and what was not. Four statements in the 0.24.16 entries of this file are corrected (the verdict wording for asks that failed or were cut, the unsure rows of another workspace generation, the end of `--expand` on a pipe, the name `peerhub guide`). `CONTRIBUTING.md` release step 6 says that only running asks of this venv block the upgrade (an ask of another venv that shares the store does not) and that the `peerhub diag running` output is recorded with the release; the shipped-tag check also compares `licenses/LICENSE`, the long description and the RECORD hashes of the wheel.
+- A sort-key member that could never match was removed from the order of ended asks; the order does not change.
+
+### Fixed
+
+- The two JSON fallbacks in the quota probes split lines at LF only (the same class as #373): a line or paragraph separator inside a JSON string no longer splits a line in two.
+- The JUnit files of a release no longer carry the host name: `tools/release_evidence.stamp_junit` blanks the `hostname` attribute of every test suite it stamps.
+
+## [0.24.16] - 2026-11-14
+
+Activity in `peerhub monitor` (#374; design v5 and seven amendments, each approved by cc, cx and ag) and #373.
+
+### Added
+
+- New monitor group `activity`, on by default: running and recent asks and the leads that launched them, read in one query-only statement. A row has its state (`run`, `overdue`, `ok`, `empty`, `error`, `unsure`), elapsed time, profile, lead, the first line of the request and the last line of the reply. Request and reply text comes from the local store and is cleaned of the secrets known to the environment; `PEERHUB_MONITOR_TEXT=off` hides it.
+- An overdue ask (started, no result, lease expired) counts as running for 30 minutes after its lease expired; after that it is a recent bad outcome. A running or overdue ask of another workspace generation (a restored store) never alerts; it shows `unsure (other generation)`.
+- `peerhub ask` writes caller evidence: with the first invocation marker of a delivery, one `caller` row per invoking process (the tool, a label from `PEERHUB_LEAD` or the name of the working folder, host, process id and creation time, and the batch and task ids). Batch ids are not passed to provider processes. The monitor uses the row for the lead label and for liveness: a running ask whose `peerhub ask` process no longer exists shows `!gone`, and `?` when that cannot be known (another host or namespace, no access). In this release lead sessions appear only as the callers of asks; their context comes in 0.24.17.
+- Line 1 of the compact frame is a verdict in importance order. `OK | 3 running | 2 leads | min quota 1% ag 3P-7D low` when every alert source was read; `OK? (asks not read)` when one was not selected, `OK? (asks read failed)` when it failed, `OK? (asks partial)` when it was cut, and `OK? (quota stale)` when no 7-day pool has a fresh reading; `min quota ... low (aged)` marks a pool whose reading is stale. `ATTN 3 | gone: cc.effort rank-374-r1/cc 41s | empty: ag.standard denied-postinstall 3m | +1` names at most two alerts: a store or read failure, a gone or overdue ask, an ask that ended empty, in error or unsure in the last 30 minutes, a login or expired token, a pool that is out, the agy token-use stop, then a token expiring within 48 hours and model facts that need a recheck. `ATTN 3?` means that, in addition, an alert source was not read; `--expand` lists those sources and why. The fields on the right drop first when the line is full.
+- Schema 2.0 JSON frames carry `alerts`, `alert_sources` and `min_quota` at the top level. A source in `alert_sources` is `read`, `not_selected`, `error`, `truncated`, `stale` or `no_evidence`, and `alert_sources.reasons` gives the reason where one is known. A store that has never had a quota refresh is `no_evidence` (`OK? (quota, accounts, facts not read)`), not a store alert. Schema 1.1 is unchanged and `--expand --json` stays rejected.
+
+### Changed
+
+- The compact frame is at most 24 lines, 100 columns and 8,192 bytes, in this order: line 1, line 2 (the header as before), `RUNNING n` with at most five rows, `RECENT n` with at most two, the `suggest:` line on at most two lines, and `POOLS n` with at most eight rows (STATE, LEFT, RESET, PACE, family). POOLS is ordered out, low, binding, fast, then the rest (a 7-day pool takes the most severe class of itself and its shown 5-hour row), with no blank lines between peers; a 5-hour pool shows under its 7-day pool only when it has less left or is low or out. One budget function removes lines in a single order when the terminal is small (RECENT rows first, line 1 last), and each header keeps its total.
+- The plain view (`--view plain`) keeps Korean, Kana and CJK text in request, reply, lead and alert text when the output encoding can encode it; the frame's own lines stay ASCII, characters of ambiguous width become `?` and the cut mark is `~`. Before, every non-ASCII character became `?`.
+- `peerhub monitor --group capacity` prints lines 1-2, the suggestion and POOLS, without the text of other sessions; `peerhub guide` recommends it to AI sessions and `peerhub monitor --expand` for everything.
+- The legend, the PEERS lines, ACCOUNTS, the facts line and the delivery line left the compact frame; their problems reach line 1 as alerts. `--expand` prints line 1 first, then every alert and every alert source that was not read, then the activity section (every field of the running asks, of the 20 newest ended asks and the superseded ones, and LEADS), then the groups as before; when the output is not a terminal (a pipe) it prints the legend (with the unit and sign of PACE) and the note that the header time is the snapshot time, and then the coverage line.
+- Saved monitor defaults (`monitor.toml`) win over the packaged defaults, so they do not get the new group: run `peerhub monitor defaults reset`. Until then line 1 says `OK? (asks not read; peerhub monitor defaults reset)`.
+
+### Fixed
+
+- #373: provider JSON output is split into lines at LF only, so a line or paragraph separator inside a JSON string no longer splits a line in two. No occurrence was recorded, and it was not measured whether the provider CLIs write these characters raw; the fix closes the possibility.
+
+## [0.24.15] - 2026-11-14
+
+### Fixed
+
+- On the stdin stream transport (the default for ag since 0.24.14), a turn in which agy auto-denies a tool and returns an empty reply ends `denied_empty` again, with the action names and exit status 1, as on the argv transport. 0.24.14 read `denied_actions` only at the top level of a stdout line; in stream mode agy nests it in the terminal `result` event, so such a turn was reported as `delivered` with an empty response (#371). Measured on agy 1.5.9 with one real denied-tool turn, which is now a recorded fixture; found by the shipped-tag check of v0.24.14.
+- The stream validator accepts the measured step state `ERROR` (a failed tool step), so a turn with such a step keeps its measured usage instead of recording it as unknown.
+
+
+## [0.24.14] - 2026-11-14
+
+The ag prompt transport (#366 B1; design in #369: four versions, approved unanimously by cc, cx and ag).
+
+### Changed
+
+- `peerhub ask ag` sends the prompt over stdin as stream-json when the installed agy supports it (`--input-format` in `agy --help`; two probes without a provider call before every ask, `agy --version` and `agy --help`, the latter measured at about 0.2 s). On that transport the Windows argv limit of 30,000 bytes (120,000 on POSIX) no longer applies: the prompt limit is 1,000,000 bytes, as for cc and cx. An agy without `--input-format` keeps the argv transport and its limits. If the probe cannot be read, the ask fails before submission (`failed_not_started`) instead of guessing. In 29 days of use, 15 ag asks had failed with "prompt too large".
+- The transport is chosen once, before the process starts, and is never switched after a failure, so a prompt cannot be submitted twice. The delivery evidence and `peerhub ask --json` record `ag_transport` (`stream` or `argv`).
+- `PEERHUB_AG_TRANSPORT=argv` forces the argv transport (an escape hatch if a future agy changes its stream protocol). Unset or empty means automatic detection; any other value is refused before submission.
+- Stream failures fail closed: an incomplete, truncated or non-SUCCESS stream, an incomplete stdin write, or a SUCCESS result without a text response ends `uncertain`. Quota text ("Individual quota reached") is classified from the terminal event of a non-SUCCESS stream, or from stderr only when no terminal event was observed; a SUCCESS stream never sets `provider_limit`.
+- An ag prompt that contains a lone surrogate is refused before submission.
+- On the stream transport, delivery is decided from the stream framing and the terminal `result` only (init first, one conversation id, exactly one result and it is last, a known status, a string response for SUCCESS). Step events never change the outcome: a live canary on agy 1.5.9 showed that a resumed conversation emits a `system_message` step, which an earlier draft rejected. `system_message` is now a known step type. When the full validator does not accept a delivered stream, the usage of that delivery is recorded as unknown, and the evidence field `ag_stream_validation` holds the reason and up to 5 sanitized unknown step type names with their count.
+
+### Fixed
+
+- #367: `BoundedProcess.wait` returns within its bound when a process-tree kill fails and the surviving child keeps the pipes open. The waiting thread no longer closes stdout or stderr while their drain threads are alive, and it never closes or joins stdin while the writer is alive. The result keeps `termination_confirmed=False`.
+- Documentation defects found by the shipped-tag check of v0.24.13: `docs/STATUS.md` names the open items and the LATER list of the survey; the release steps in `CONTRIBUTING.md` now cover waiting for `publish.yml`, the upgrade of the maintainer's venv and the shipped-tag check; the pyyaml release lesson no longer sends the whole suite to CI. `docs/adapters/ag.md` describes the stdin transport, and the `ag.effort` profile card no longer advises against prompts over 30 KB on Windows.
+
+
+## [0.24.13] - 2026-11-14
+
+Self-improvement release from a survey of 29 days of real use (2,832 deliveries; #366). cc, cx and ag agreed the plan and its execution unanimously, and every item was reviewed to 100.
+
+### Changed
+
+- `peerhub ask --timeout-seconds` defaults to 600 s, the same as `batch` (was 60 s). Measured: the average delivery takes 372 s, and 4 of 6 runtime timeouts happened at the 60 s default and left partial edits. Long implementer and review asks still need 1800-3600 s (ag up to 7200).
+- `peerhub guide` is 55 lines and 5,124 bytes (was 60 lines and 5,597 bytes, at its cap). The ag recipe is one line that points to `peerhub explain ag-recipe`; safety lines that restated lessons moved into those lessons; new entries name `peerhub diag --plan`, `peerhub explain lessons` and `peerhub explain peer-subagents`. Guide pointers use exact lesson ids.
+- Lessons: `review-loop` and `review-scores-to-100` are merged into `review-recipe`, which holds a pasteable reviewer brief (the old ids still find it). `monitor-accounts` is split out of `monitor-states`. `ask-timeouts` reflects the new default. `independent-peer-votes` holds the one-command vote recipe. `cx-sandbox-and-prompt-hygiene` records that tests using `tmp_path` cannot run in the cx Windows sandbox, also with `--basetemp` (measured 2026-11-14 on Python 3.15).
+- Releases are one pull request. The live gate writes its evidence JSON to the git-ignored `.peerhub/work/live-gate/` and prints the file at the end of the run; it is attached to the GitHub release as a fourth asset. `docs/STATUS.md` keeps only the current-source line, the remaining work and the deferred backlog; this changelog and the GitHub releases are the release record.
+- Model facts re-observed on 2026-11-14 with agy 1.5.9 and claude 2.1.325 (codex-cli 0.167.2 unchanged). The model lists are identical to 2026-11-13. No pings were run, so every profile `checked` date stays 2026-11-13.
+
+### Added
+
+- `peerhub batch run --responses` (opt-in): the text and `--json` reports include the reply of each completed task. `docs/batch.md` has the recipe "Votes and reviews in one command" (ag in a private empty workspace; three peers answered in 11 s).
+- `peerhub explain lessons`: an index of all lessons (`id: title`; `--json` gives `{"lessons": [{"id", "title"}]}`).
+- Lesson `peer-subagents` (#361): every peer can fan out sub-agents inside one ask (cc `Agent`, cx `spawn_agent` when the prompt names it, ag `invoke_subagent`); an ask has no `/loop`-style persistence.
+- `AGENTS.md`: the full suite with `-n 8` (4,453 passed in 475 s; 15-17 min serial), what a missing yaml or setuptools module means, and the cx sandbox `tmp_path` limit. `docs/adapters/cc.md`: more offline read allow rules, and the reviewer sentence "one plain command per call; no cd, &&, pipes".
+
+### Fixed
+
+- Monitor USAGE shows cc provider-reported tokens again, and cc refusal classification works again for real cc runs. Claude Code 2.x prints a `rate_limit_event` in every run, and both cc parsers treated it as an unknown event: every cc session showed `?` tokens, and refusal evidence was marked incomplete. The parsers now share one `CC_EVENT_TYPES` list and are tested against a real stream. Sessions recorded before the fix keep `?`.
+- `peerhub diag readiness` gives the next step `wait_reset` (text: `wait`, with the reset time of the pool) for an ag pool that is exhausted until a future reset, instead of the consent step.
+- The monitor's model-facts line (`Facts:` with `--expand`, `facts` in the compact view) uses the report of the newest quota observation. Before, an old `needs_recheck` report on a quota row without a pool hid every newer `ok` refresh, so the notice never cleared.
+- The test suite is about 60 s faster: the failed-tree-kill test no longer waits for two 30 s sleeper processes. The production hang it exposed is #367.
+
+### Removed
+
+- Lessons with no PeerHub mechanism: `pin-census-before-implementation`, `dry-run-path-aware-checkers`, `explicit-shell-wait-conditions`.
+- `docs/history/design` and `docs/history/reviews` (121 files that recorded removed v0 code). The archival ledger lists the `git show` commands that retrieve them.
+
+
+## [0.24.12] - 2026-11-13
+
+### Fixed
+
+- #359 follow-up: `peerhub ask ag ... --json` without `--writable` no longer points to the generic `peerhub diag health` dead end. The JSON guidance keeps the code `ask_delivery_failed` and the exit status, but its summary and recovery say to re-run with `--writable` (the suggested argv puts the flag before a `--` separator, so a dash-leading prompt stays a prompt) and `explain_cmd` is `peerhub explain ag-requires-writable`, matching the text output.
+- The unknown-profile hint reads `unknown model profile 'x'; run 'peerhub profile list' to see valid profiles` (the 0.24.11 wording looked like a list).
+- The 2026-11-13 model-facts test asserts invariants instead of refresh values, as the refresh recipe requires (a toml-only refresh no longer breaks it).
+
+Item-level review after 0.24.11 (cc.fable, ag.deepthink) found these; 0.24.11 is otherwise unchanged.
+
+
+## [0.24.11] - 2026-11-13
+
+### Changed
+
+- Monitor traffic lights (owner request; design scored 100 by cx.effort and ag.deepthink after five rounds): STATE words, bars and PACE glyphs use one precedence in compact and expanded views - OUT/EXHAUSTED bold red, THREAT red, LOW and FAST-without-threat yellow, OK green, INSUFF with more than 10% left uncoloured (missing forecast data cannot claim safety), n/a, stale/aged, unknown and reset-passed dim (SGR faint); a probe ERROR stays bold red in both views (compact keeps the word `?`). Compact keeps its words (`low`, `fast`) but colours a threatened pool red like the expanded view. Compact now also falls back to `measurements.reset_in_seconds` when a payload has no `resets_at` (as the expanded view already did), so RESETS, the bar tick and the `reset` state agree in both views. STATE words always stay; `NO_COLOR` and non-TTY output stay plain.
+- Monitor quota tree: per peer, pools that constrain each other are nested, derived from the profiles' declared pools (never configured): a pool's parent is the inclusion-minimal superset of its profile set with an equal or longer window; crossing or ambiguous sets render flat as before. Packaged result with every window reported: `G-7D └─ G-5H`, `3P-7D └─ 3P-5H`, `C-7D ├─ F-7D └─ C-5H`, `X-7D └─ X-5H`; a window the plan omits folds into its parent, e.g. `C-7D … (C-5H n/a)`. Every row keeps its own numbers; there is no binding marker. n/a children fold into their parent as a dim suffix naming the pool (`(C-5H n/a)`), and the expanded notes keep the pool name and reason; the peer label shows on its first row only, and one blank line separates peers only when every data row and detail row already fits (blanks are dropped first). A mistyped `--view` reports argparse's choice error; an invalid `PEERHUB_MONITOR_VIEW` names the variable. ASCII glyphs follow the encoding flag.
+- `PEERHUB_MONITOR_VIEW` (`auto`, `rich`, `plain`; empty counts as unset) sets the default of `monitor --view`; `plain` is the lasting ASCII fix for terminals with ambiguous-width glyphs (Korean/East-Asian locales).
+- Model facts re-observed 2026-11-13: claude 2.1.323 (aliases unchanged; `best` answers claude-opus-5-5), codex 0.167.2 (list unchanged), agy 1.5.7; `tools.model_ping`: all 12 packaged profiles answer with the exact model, and their cards were re-read against unchanged models and evidence (`checked` and `card_checked` 2026-11-13). New `gemini-4-hydrogen-{low,medium,high,xhigh}` is recorded as a known model with pools `G-5H`/`G-7D` marked unverified and no profile yet (high: hard benchmark 100/100 in 97 s, top 18/115 in 252 s; one run each). The personal overlay profile `cx.terra` (one session ever) was removed from the owner's overlay after a backup outside the config directory; no overlay, shell history or scheduled task referenced it. Profile restructure scored 100 by cx.deepthink and ag.deepthink.
+
+### Fixed
+
+- `docs/adapters/cc.md`: owner reset coupons (Fable and weekly) are not listed by `/usage` or `/help`; the CLI only caches a boolean `unusedLimitResetStatusCache.holdsUnusedReset` with no count, type or redeem command (claude 2.1.323). Adapter docs record the 2026-11-13 CLI versions.
+- An unknown model profile error names the fix for every peer: `unknown model profile 'cx.x'; valid profiles: peerhub profile list`.
+- The ag `--writable` gate keeps its code `ask_delivery_failed` and exit status, but its `next:` now says `add --writable to your command (ag has no read-only sandbox; it allows edits, so trusted workspaces only); details: peerhub explain ag-requires-writable` instead of the generic `diag health` hint; new lesson `ag-requires-writable`. The guide line was not added because the guide is at its cap (#359).
+
+
+## [0.24.10] - 2026-11-13
+
+### Fixed
+
+- Live monitor visibility, measured in a real ConPTY at 60x30, 80x24, 120x40 and 220x60 (owner request): the bounded expanded frame no longer mixes sections (PEERS lines appeared under USAGE); the title line, the quota table and one summary line per peer always come before notes, ACCOUNTS, EXECUTION and SESSIONS; legends shrink first to a `Legend: peerhub monitor --help` pointer and the help epilog now carries the legend; field-list lines drop trailing fields whole; field cuts show `fields hidden`, or a `…` mark when the note cannot fit; row cuts use plain words (`+N rows hidden (G groups)`); the live title now reads `PeerHub Monitor REFRESH OK; refresh in Ns | <date> | <status>` in the expanded view and `PeerHub Monitor REFRESH OK; refresh in Ns | <date> | DB:<source> | quota age <age>` in the compact view, with a `Monitor ` or countdown-only fallback on narrow terminals (the countdown is never cut through its digits; trailing fields drop first: status and error counts when expanded, quota age then DB source when compact); peer summaries retain priority even when only some fit, and bounded latest-session lines name their peer.
+- In a terminal, `monitor --snapshot --expand` renders the same bounded frame as the live view instead of scrolling the top away; piped and non-TTY output stays unbounded. Expanded omission hints say how to see all rows with `peerhub monitor --snapshot --group all --expand | more`, avoiding a circular bounded snapshot; compact snapshots on terminals without VT retain append behaviour.
+- USAGE no longer lists hundreds of identity-less token rows: the bounded frame shows one line per peer (reported tokens, sessions with/without usage, weighted cache share) and `--expand` SESSIONS rows carry `tok N · cache P%`.
+- A pool the current plan no longer reports (for example cx X-30D after a plan change) renders as `n/a (not reported by plan <x>)` once a probe for that peer succeeds, and no longer drives the header quota age or `next:` hints.
+- Expanded QUOTA columns are sized to their content (STATE and EXHAUST-IN were padded to 16-17 cells), leaving room for more columns at 120 columns; the compact legend now states that `fast` needs more than 10% left and a threat supported by at least two samples, matching the code.
+
+
+## [0.24.9] - 2026-11-13
+
+### Fixed
+
+- `tools.model_ping` reports `answered=<model> ok` for cx only with terminal success evidence (an agent message and a completed turn). A failed or rejected turn prints `answered=-` and the provider message as bounded printable ASCII (for example a model that the ChatGPT plan no longer serves); before, the session log written before the call was taken as proof (#353).
+- Monitor ACCOUNTS shows a `plan changed` note (expanded rows and additive JSON fields too) when a newer ABSENT quota reason reports `plan=<x>` differing from the account reading for the same provider login. The account is re-probed on the next refresh once its reading is at least five minutes old; persistent mismatches retry at that interval. An older quota reading never overrides a newer account reading; when no quota reason reports a plan, the account plan remains (#354).
+
+### Added
+
+- Lesson `concurrent-cc-lanes`: keep two or three concurrent cc lanes on a 32 GB host when a lane may load large indexes; long asks die with their parent shell, so run them from one supervisor, check `peerhub diag running`, and do not restart reaped work blindly (#352).
+
+
+## [0.24.8] - 2026-11-11
+
+### Changed
+
+- Bridge and claim-store initialization no longer drop and recreate their protection triggers on every open: the installed `sqlite_master` SQL is compared exactly with the expected definitions inside the init transaction, and any mismatch, missing or extra trigger, or a legacy session registry still triggers the full rebuild as before. Measured against 0.24.7 on disposable databases (`python -m tools.bridge_init_bench --rounds 10`, one Windows PC, lock waits included, not a guarantee; `docs/benchmarks/claim-init-2026-11-11.json`): schema changes per warm open 80 -> 0, init p50 33.4 -> 7.4 ms with one worker and 122.8 -> 84.8 ms with eight. Fewer schema rewrites mean shorter write locks and fewer statement re-preparations when several sessions use one store (#335, PR #349).
+- The runtime port (`RuntimeTarget`, `RuntimeEvent`, `RuntimeTargetError`, `PrespawnError`, `ContextLostError`, `SteerableTarget`) moved to `peerhub/extensions/runtime_contract.py`; adapters no longer import the Bridge, and `peerhub.extensions.bridge` re-exports the same objects for compatibility (#335).
+- `CoreStore.iter_records_snapshot(page_size)` yields every record from one read snapshot; `source_records` delegates to it instead of using Core's private row mapping (#335).
+- `docs/implementation/EXECUTION_KERNEL_BOUNDARIES.md` is the single boundary document (ownership, trigger-reconciliation safety rules, benchmark pointer); the applied candidate patch and the interim gate/integration records were removed (git keeps them).
+- `monitor --expand`: each SESSIONS row shows `uses N` after `gen` (asks that started on that session: fresh + reused; normally reuses = N - 1; `uses ?` when the stored counters are incomplete); `monitor --json` session items gain an additive `uses` field. The compact view is unchanged; `peerhub session list` already exposes the same counters as `call_counts`.
+- Monitor tables are easier to read: compact POOLS and expanded QUOTA share one column order (PEER, POOL, STATE, LEFT/REM, RESETS/RESET-IN, PACE, BAR, then MEANING or EXHAUST-IN, AGE, PROFILES) and the same pool order (per peer by family, then window length, then name). A remaining-quota bar `[███|░░░░]` marks the even-burn level with `|` (ASCII `[###|....]`), PACE gets a direction glyph (`▲+26` ahead of even burn, `▼-89` behind; ASCII `^`/`v`) with the number unchanged, and STATE words and bars are coloured with 16 ANSI colours only on a terminal without `NO_COLOR` (the STATE word always stays). Narrow consoles drop whole columns from the right, named in `Columns omitted:`, instead of cutting cells with `~`; SESSIONS and narrow PEERS rows drop trailing fields the same way, keeping the identity fields.
+- `peerhub ask --timeout-seconds` help states the default (60 s) and the values for implementer and review asks; new lesson `ask-timeouts` (#350).
+
+## [0.24.7] - 2026-11-11
+
+### Added
+
+- `peerhub diag --plan [--json]`: a read-only per-pool plan from stored observations only (no refresh, no provider call). Per pool: left %, time to reset, PACE, target %/h (left % / hours to reset), the binding window and an action: `spend` (PACE <= -10), `hold`, `rest` (PACE > +10 or the forecast exhausts before reset), `blocked` (0%/out, unknown evidence, or a window that already reset) or `-` for a window that does not apply (`n/a (plan omits)`, `n/a (disabled by provider)`); stale evidence keeps its action, marked `(stale)`. A peer's 5H and 7D windows share the most restrictive action; an unknown, reset or n/a window never changes its sibling (#339).
+- `python -m tools.model_ping --peer P --model M [--effort E]` pings one exact model without reading or writing any overlay (#341).
+- A default-suite test tokenizes every tracked `*.py` and fails when an f-string replacement field reuses its enclosing quote (a Python 3.11 SyntaxError that newer interpreters accept; #342).
+- Lessons `review-loop` (materiality rule in reviewer briefs, narrow a component's contract after two rounds of new defects, the coordinator runs the full suite and reviewers targeted tests, cross-family final check, no `git add -A` with agent worktrees; #345) and `instruction-diet` (pytest launcher plus one allow rule for headless cc, `observation refresh` every 30-60 min with `monitor --snapshot` per turn, workspace-scoped peer instructions and memory, profile ladder; #337). Lesson `review-scores-to-100`: ask reviewers for the concrete change behind every score below 100, report unrun checks as NOT RUN, and give peers read/test allow rules. `docs/benchmarks/run_profile_bench.sh` runs one profile on a benchmark folder and appends the graded result.
+- `docs/adapters/cc.md`: recommended read/test allow rules for headless cc peers, and upgrading on Windows only when `peerhub diag running` shows no lease-active asks and no `peerhub.exe` of the same venv runs (#344).
+
+### Changed
+
+- The `diag` header shows the full resolved path and its source (`--db`, `PEERHUB_DB` or default); `monitor` shows the source, and the full path when the store is not the nearest one (wrapped in `--expand`); a note names both stores when `--db` overrides a different `PEERHUB_DB`; `diag --json` adds `store_selection` {path, source} like the other JSON outputs (#338).
+- Live-gate evidence is written as `docs/implementation/live_evidence/<date>-v<version>.json`, so the next release no longer collides with an untracked file; a second run of the same version still needs the manual `-attemptN` rename (CONTRIBUTING); CONTRIBUTING says it is committed in the post-release docs PR (#343).
+- Guide and lesson `stream-reuse-cost`: reuse a `--stream` only within one task; a new task gets a new stream with a short summary, and votes are one-shot asks (measured: reused streams cost 10-25x more per vote).
+- `cc.fable` declares pools `F-7D` and `C-7D`: the `claude /usage` payload (`weekly_scoped_shares`) shows Fable use counts in the weekly all-models window (Fable allowance 50% of weekly). No monitor code changes: the monitor maps profiles to pools from this data, so the C-7D row now lists `fable` in PROFILES and suggest eligibility checks both pools (observed in `monitor --snapshot`; #334).
+- `tools/quota_backtest.py` is merged into `tools/quota_report.py`: one read-only quota replay tool. Run the forecast backtest with `python -m tools.quota_report --backtest --db <store> [--json]` (same output fields and exit codes; #327 item 6).
+
+### Fixed
+
+- `test_sleep_called_count_minus_1_times` uses a deterministic clock; it failed the v0.24.6 release matrix on a slow Windows runner (42 +-0.2 s against the real clock).
+
+## [0.24.6] - 2026-11-10
+
+### Added
+
+- Account state in `peerhub monitor` (#329): one `ACCOUNTS` line in the compact view, detail rows with `--expand` and `capacity.accounts` in JSON (present only when account evidence exists; capped at 50 rows with `accounts_truncated: true` when cut), all from one stored snapshot. Per peer: plan (display only), login state (`ok`/`out`/`?`), and the **login token** expiry (labelled as such, never billing; compact shows it within 14 days or when past; a missing expiry does not mean logged out). `?` = could not be determined, `n/a` = the provider does not expose it (API-key, Bedrock and Vertex logins have no plan or token expiry: `n/a`), `aged` = stale (account evidence ages after 6 hours). A failed probe keeps the last good reading, shown aged with a `probe error` note. Collected only by `observation refresh` / monitor collection from `claude auth status`, codex app-server `account/read` (`refreshToken` false) and `agy -p /credits` (envelope verified like `/usage`; endpoint access only, plan `n/a`, the Gemini accounts file is never read). The probes run in parallel under the one refresh deadline, once per provider, skip a peer whose reading is still fresh (a failed probe is retried after 5 minutes), spend no model turn, never substitute another local login, and a failure never degrades quota collection. Only normalized fields are persisted as the new `account` observation kind (logged-in state, plan label, token expiry); emails, organization names, ids, tokens, raw payloads and any identity-derived hash or reference are never stored. `n/a not reported (plan unknown)` notes take the plan a fresh account observation reports (a plan the quota probe reported is kept). JSON keeps the stored `reason` and adds `display_plan` with `plan_source: "account"` when a fresh account plan fills an unknown 5H plan. Residual subscription fields never become a plan for API-key, Bedrock or Vertex logins, and agy endpoint access needs a `SUCCESS` envelope with explicit zero token and turn counts. The agy token-use stop message names the command that consumed tokens (`/usage` or `/credits`). `--snapshot` stays read-only.
+- `peerhub diag running [--json]`: read-only list of lease-active asks (unexpired claim of the current workspace generation whose claim generation matches the delivery, unacknowledged, certainty `NOT_STARTED` or `STARTED`) with peer, profile (read from the binding; null when the ask used no profile) / binding, stream, request id, delivery id, certainty, `started_at`/`elapsed_s` from the newest `session_call` start evidence (null without valid evidence) and `lease_expires_in_s`. Up to 20 rows (oldest first) plus a `truncated` flag; the human table shows the recorded start (`?` without valid evidence). The query starts from live claims and never reads the delivery history of finished scopes (a live stream's own history is still scanned through the existing `(stream_id, peer_id)` index; no index covers the claim generation). A lease is not proof a process is alive; there are no progress or staleness fields. It reads existing tables only: no provider call, quota refresh or write. Query cost is bounded for finished scopes; inside a live stream it grows with that stream's own delivery history (observed: 984 VM steps at 150 rows, about 45k at 9,000 rows; a measurement, not a latency guarantee). A bounding index is deferred to the next planned schema change.
+
+### Fixed
+
+- A provider-disabled agy bucket (`"disabled": true`, e.g. `3p-5h` while the weekly limit is hit) no longer keeps its last value. It is recorded as the existing ABSENT / not-applicable state with the reason `disabled by provider: <description>` (printable ASCII, at most 100 characters), renders `n/a` with no capacity or reset in compact, expanded and JSON output, is skipped like other not-applicable pools, ages to STALE like them, and returns to MEASURED when the provider re-enables it. Earlier rows are kept (#328).
+- A peer-level (pool-less) quota probe failure no longer shows `PROBE:<age>` / `probe error` once a strictly newer MEASURED pool observation exists for the same peer and the same probe source (a poller counts as one source: ag `/usage` and its statusline fallback, and a poller that raised, stored as `quota_probe:<kind>`). Another probe source, another peer, or a failure from the same run still shows, and agy refusal / token-use / conflict rows are never retired by a later success; the stored history is unchanged (#328).
+- `peerhub explain <lesson id>` (for example `monitor-probe-age`) now matches the exact lesson id before keyword search; order: guidance code, exact profile id, exact lesson id, keywords (#328).
+
+### Changed
+
+- cc.fable switches to claude-fable-5-2 (identity ping PASS; 45/45 on the 2026-11-08 task; hard 100/100; top 115/115, slower in one run: 946 s vs 169 s) per the frozen rule; checked 2026-11-10.
+- The `ask_refusal` guidance (`peerhub explain ask_refusal`, `docs/guidance-reference.md`) links to the adapter guide instead of an unshipped Engram-era document (#327).
+- The README "Doc map" is now one link to `docs/index.md`, and its repository layout lists the actual `tools/` scripts (#327).
+- `source_records` reuses `CoreStore._row_to_record` instead of building `Record` by hand; behavior is unchanged (#327).
+- Profile cards carry the 2026-11-10 benchmark evidence: `cx.standard`, `cc.standard`, `cc.effort`, `cc.deepthink`, `ag.standard` and `ag.effort` gain benchmark traits and evidence paths. `cc.standard` gets a new `use_for` (adds self-contained code) and `avoid_for` (design decisions, code review, not benchmarked; "multi-step reasoning" dropped), `cx.standard` and `ag.effort` get updated `avoid_for` text, and the `ag.effort` pool-mentioning trait is replaced.
+- Two benchmarks with graded runs: [hard](docs/benchmarks/profiles-hard-2026-11-10/README.md) (integer interpreter, 100 cases; separates the low tiers, the top profiles still tie at 100) and [top-tier](docs/benchmarks/profiles-top-2026-11-10/README.md) (regex matcher, 115 cases; the cc tiers tie at 115/115 and `ag.effort` scores below `ag.standard`).
+- `--allow-agy-token-use` and `observation refresh` help and the README name `/credits` and account evidence besides `/usage` quota; the guide's upgrade hint points to `peerhub diag running`.
+
+## [0.24.5] - 2026-11-10
+
+### Added
+
+- Profile cards: every packaged profile carries `use_for`, `avoid_for`, `traits`, `evidence` and `card_checked`, built only from benchmarks, lessons, issues and measured quota. `peerhub explain ID` (exact profile ids are matched before the lessons lookup; unknown profile and "no card" are distinguished) and `peerhub profile show ID` print the effective card with the source layer of each key, `profile list` adds a truncated `USE FOR` column, and `--format json` carries the full `card`. A layer that changes `selection_mode`, `model` or `reasoning_effort` drops the inherited card (claims are bound to the binding they were checked against); the loader validates format and caps; the test suite checks that packaged evidence paths and lesson ids exist (issue refs: format only) and that `card_checked` is not older than `checked`.
+- `python -m tools.quota_report --db <store> [--since ...] [--json]`: read-only per-pool utilization report. Closed 7D windows get exactly one verdict (EXHAUSTED_EARLY, POSSIBLY_UNUSED, USED, UNKNOWN), open windows get PACE (or EXHAUSTED_EARLY/USED once a 0% is sampled, UNKNOWN with a reason when stale or unanchored), 5H pools get observed exhausted window counts; thresholds are printed. First report: `docs/history/quota-efficiency-2026-11-10.md`.
+
+### Changed
+
+- Model facts re-observed 2026-11-10 (`defaults_revision` 2026-11-10.1): agy 1.5.4, claude 2.1.322, codex 0.167.0; no packaged model or effort changed. `tools.model_ping` PASS for cc.standard, cc.effort, cc.deepthink (model from the stream) cx.standard, cx.effort, cx.deepthink, cx.astra (model and effort from the session log) and ag.standard, ag.effort, ag.deepthink, ag.argon (model from the agy log); their `checked` dates advanced. cc.fable was not re-checked: its F-7D pool was exhausted until 2026-11-10T13:00Z, so it keeps `claude-fable-5-1` and `checked` 2026-11-08; the `claude-fable-5-2` candidate is checked in 0.24.6.
+- The refresh recipe (`model-profiles.json`) states ping evidence strength (cx: model and effort; cc, ag: model only), advances `checked` only after a passing ping, and keeps cards evidence-only.
+
+### Fixed
+
+- A cc ask no longer becomes uncertain because an earlier stream line (typically a large tool result in a long ask) exceeded the 256 KB event cap: an intact later `result` event resolves the gap, like cx already did. An oversized `result` event, or a gap after the result, stays uncertain, and the skipped line is still reported as `oversized_event_count` (#325). See [event size limits](docs/adapters/peer-cli-reference.md#cc-and-cx-event-size).
+
+## [0.24.4] - 2026-11-09
+
+### Changed
+
+- The compact monitor shows a `PACE` column (signed whole percentage points, `used% - elapsed%` of the window; `+` ahead of even burn, `-` behind; `-` without a valid anchor, also on aged rows) beside LEFT and RESETS, and the legend defines it. AIs balancing quota no longer need `--expand` for pace. JSON output is unchanged.
+- `suggest:` ranks candidates without an applicable `fast` pool first, then the existing worst-pool score, then profile name; eligibility is unchanged and an all-fast tier still yields a pick.
+- `peerhub guide` carries a balance recipe (suggest is advisory; reject stale/unknown/reset/<5% pools; prefer non-`fast`; compare 7D PACE, 5H only gates; PACE needs fresh AGE), drops monitor TTY/cycle trivia, merges duplicate lines and is bounded by bytes for the packaged defaults (<=60 lines, <=5,600 B LF-normalized) instead of the word heuristic. `explain pace` and `explain monitor pace` resolve to the monitor lesson, which defines PACE and the ordering. Rule H in `docs/batch.md`, the README and the `monitor` help match.
+- The compact legend drops the `precedence:` line (kept in `explain monitor`).
+- The `ag-recipe` lesson marks #302 (read_file denied with a trusted `-w`) as a past observation, closed 2026-11-09 as not reproducible; inlining content stays the recipe.
+
+### Fixed
+
+- Non-TTY human `monitor` output printed two frames (a pre-refresh `initial` frame and the completed one); it now prints only the completed frame (about half the bytes; `--expand` 32.7 KB to 16.3 KB). TTY redraw and `--json` framing (`initial` + `complete`) are unchanged.
+- A pool at its exact reset instant now counts as reset (no capacity, PACE or suggestion).
+
+## [0.24.3] - 2026-11-09
+
+### Changed
+
+- ag operational guidance documents the 30,000-byte Windows / 120,000-byte POSIX argv prompt limit, including catch-up history; split oversized prompts or use cc/cx, with a new request-id for a changed prompt (#309).
+
+### Fixed
+
+- Oversized prompts now report `ask_prompt_too_large`, the actual byte count and limit, and actionable recovery instead of an unchanged retry; exception and returned-status paths share the guidance (#309).
+- `ask_claim_held` guidance and the new `caller-timeout-claim-held` lesson explain the #312 symptom: the store shows that ask completed with a full 6,327-character reply and released its claim at completion; the caller's tool had stopped waiting after the preamble, so later asks hit the still-running turn. Recovery: wait, then replay with the same `--request-id` (#312).
+
+## [0.24.2] - 2026-11-09
+
+### Changed
+
+- Monitor watch defaults to one collection cycle when stdout is not a TTY, and watches until interrupted on a TTY. Explicit `--cycles 0` watches until interrupted everywhere.
+- Compact monitor suggestions append `|<profile>` for the best eligible alternative in the same tier from a different peer, keeping the primary ranking unchanged.
+- Packaged `monitor-states` lesson (`peerhub explain monitor`) explains states, precedence, alternative peers and cycle defaults.
+
+### Fixed
+
+- Compact monitor `low` now means more than 0% and at most 10% remaining (0% is `out`); a threat projection with at least two samples and more than 10% remaining shows yellow `fast`. The legend wraps to keep every state visible and lists precedence; `low`/`fast` win over `aged`. JSON values and schemas are unchanged.
+
+## [0.24.1] - 2026-11-08
+
+### Changed
+
+- Guide profile advice now follows the task floors in `docs/batch.md`; the explicit ag.argon alternative while 3P is low lives in `docs/batch.md`.
+- Renamed lesson `cx-plan-windows` to `plan-windows` for all peers; the old id remains searchable via keyword.
+- Store discovery misses now exit 5 with `[store_missing]` and `next:` before creating files or contacting providers (#304). Migration: `peer register` in a fresh directory requires `--db .peerhub/core.db` or `PEERHUB_DB`; creation-capable commands can still bootstrap an explicitly selected store. Git worktrees fall back to the main checkout and its parents only after ordinary discovery misses; with `-w`/`--workspace`, fallback searches the main root only. Explicit `--db`, `PEERHUB_DB`, and nearest-upward discovery keep their precedence.
+
+### Fixed
+
+- Plan-window rule (plan-0.24.0 P4) now covers every peer, not only cx: when a complete, successfully parsed cc `/usage` report (session, week all-models, week Fable) or agy `/usage` report omits a declared pool, `observation refresh` records it ABSENT `not reported by provider; plan=unknown` (monitor: `n/a`, never 0% or unlimited). Malformed or partially parsed reports, agy conflicts and the agy statusline fallback record no ABSENT rows. Declared pools come from the profiles (`cc_pools`/`ag_pools` injected by `observation refresh`; probe defaults otherwise).
+- cc `result.permission_denials` are now surfaced as `denied_actions` (`Tool: command`, redacted with the evidence sanitizer before being cut to 120 chars, at most 20, even when the reply has text), and a cc turn that ends with an empty reply and denied tool actions gets the `denied_empty` status like ag (#300, #303). Persisted and replayed results carry the same entries.
+- The `denied_empty` error note is provider-neutral (`<peer> denied tool action(s): ...`) instead of always saying `ag`.
+- New lesson `cc-allow-rules` (`peerhub explain cc allow rules`): Bash allow rules match the exact command string, so models that shape the command differently are denied in headless runs; prefer prefix rules such as `Bash(peerhub:*)` (#303; cause not reproduced, command shape is a hypothesis).
+
+## [0.24.0] - 2026-11-08
+
+### Changed
+
+- Profile defaults revision `2026-11-08.2`: `ag.effort` changed to `gemini-3.8-flash-high` and `cx.effort` to `gpt-6.1-sol` high; packaged top profiles `cc.fable` (`claude-fable-5-1`, high; F-7D only, shared-C draw unverified) and `cx.astra` (`gpt-6-astra`, high; X-5H/X-7D) were added. Profile changes are binding changes, so resumed streams start a fresh generation. `ag.argon` stays `gemini-4-argon-medium` (benchmark tie rule; high scored the same for +24s). Benchmark: [profiles-2026-11-08](docs/benchmarks/profiles-2026-11-08.md) (one ceiling-limited task, not a ranking).
+- `docs/batch.md` documents capability-matched profile balancing and the concurrency table (default 4 active asks, ceiling 6; cc 3 / cx 3 / ag 1); the guide adds one `Load:` line.
+
+- Behavior change: `peerhub ask` exits 1 (was 0) for the `denied_empty` case described below; callers that treated an empty `delivered` reply with `denied_actions` as success must handle the new status.
+
+- Breaking: compact human text is the default even on non-TTY output. Migration: add `--json` to scripts that consumed implicit JSON; `--format` remains a hidden compatibility alias.
+- Breaking: global `--db` now takes precedence over `PEERHUB_DB`, followed by the nearest upward `.peerhub/core.db`. Resolved path and selection source appear on stderr or the monitor header.
+- Monitor defaults to a compact POOLS/PEERS screen with a facts/session/delivery/telemetry footer. Last-known quota remains visible with configured-TTL aging; reset windows show no capacity number, and projected low capacity requires two samples in the same window. `--expand` preserves the detailed grouped renderer and its short codes. JSON output remains byte-identical; human-only history reads are read-only and cached for redraws.
+- CLI errors include an outcome code and `next:` hint on one stderr line; command roots, verbs and batch contracts stay stable.
+- Model observations refreshed to 2026-11-08, defaults revision `2026-11-08.1`: ag 1.5.3, cc 2.1.319, cx 0.167.0. Existing P0 evidence: model_ping 9/9 PASS; ag.deepthink skipped because 3P-7D was below 1%. No profile changes were included in that refresh; no new model pings were run.
+- Guide documents `PEERHUB_DB` and the explicit ag.argon alternative while 3P is low, limited to tasks supported by measured capabilities; otherwise defer.
+- cx plan windows: when a complete `account/rateLimits/read` response omits a configured pool (e.g. no 5h window on planType `prolite`), `observation refresh` records that pool as ABSENT "not reported by provider; plan=<planType>" (never malformed or partial responses; normal freshness TTL, then STALE). The monitor skips such pools when computing a peer's quota (freshest row per pool), shows them as `n/a not reported (plan ...)`, and shows `? (not reported)` instead of `incomplete`/100% when every pool is unreported. New lesson `cx-plan-windows`. JSON keys are unchanged.
+- ag usability: `guide` and `peerhub explain ag` lead with one ag recipe (inline content via `--query-file`, "no tools", trusted `-w`, `--writable` every turn, one task per ask, never resume a stream after an empty or `denied_empty` reply). The `denied_empty` `next:` hint is now "new stream with content inlined; do not resume". Lessons `ag-empty-reply-causes` and `ag-permission-limit` merged into `ag-recipe`; the read_file denial with a trusted `-w` is recorded as an open observation (#302).
+
+### Fixed
+
+- `peerhub ask` no longer reports an ag turn as `delivered` when the response is empty and the provider denied tool action(s) (#300). The result status is `denied_empty` (certainty stays `TERMINAL`, `denied_actions` kept), with guidance `ask_denied_empty`. `batch` classifies it `UNVERIFIED` (`denied_empty`).
+
+## [0.23.3] - 2026-11-01
+
+### Documentation
+
+- `peerhub explain` gains five operating lessons (ag empty replies and allow rules, ag bulk-profile heuristics, cx sandbox and prompt hygiene, quota shaping, shell batching on Windows); shipped in this release (#284-#290).
+
+## [0.23.2] - 2026-11-01
+
+### Fixed
+
+- `guide` caps profile fields by character count, replaces terminal controls and Unicode line separators, and marks truncation with `~` (#277).
+
+### Changed
+
+- CI: the Windows full-suite job ceiling is 60 minutes (was 35) and prints the 25 slowest tests; workflow or selector changes run the full Windows suite (#280).
+
+## [0.23.1] - 2026-10-31
+
+### Fixed
+
+- `ask`: a request with durable `prespawn_failure` evidence (state `NOT_STARTED`) no longer blocks its stream with `pending_earlier_record` / `session_binding_mismatch` once the binding changes; the record is superseded. `STARTED`, `MAY_HAVE_STARTED` and `UNCERTAIN` records are never consumed (#270).
+
+### Changed
+
+- `peerhub guide` states that ag needs `--writable` even for read-only asks, that `-w` must be the trusted project folder, and that shell commands need allow rules (#268). The guide stays at 60 lines.
+
+### Documentation
+
+- `docs/adapters/cx.md` documents the cx sandbox workflow: no `.git` writes, installs or pytest temp dirs, so the orchestrator commits and runs the suite (#271).
+- cx.terra quick benchmark (#267); CI action bumps: setup-python 7.1.0 and pypi-publish (#257).
+
+## [0.23.0] - 2026-10-29
+
+### Changed
+
+- Model profiles have one source: `model-defaults.toml` holds profiles, pools and observed versions; `docs/model-profiles/model-profiles.json` (now `schema_version` 2) keeps only the refresh recipe, so its `profiles`, `exact_model_pools`, `revision` and `observed_*` keys are removed and the schema no longer lists profile ids. Adding, changing or deleting a profile such as `ag.argon` is one toml table. Tests assert invariants instead of pinned values; `tools/model_ping` pings effective profiles (opt-ins included).
+- `test_reset_credits` derives its credit grant/expiry from the current time; the fixed 2026-10-29 expiry made it fail once that date approached.
+- Packaged model facts re-observed 2026-10-29 (claude 2.1.312, codex 0.165.0, agy 1.4.9): no packaged model or effort change. New cx model `gpt-6.1-terra` (tier and cost unverified) is not packaged; opt in through `~/.peerhub/config/models.toml` (see `docs/model-profiles/README.md`).
+
+## [0.22.3] - 2026-10-26
+
+### Fixed
+
+- `batch run`: a worker setup failure (query write, argv builder, spawn) no longer drops the task row and crashes the aggregate report; setup failures are `FAILED`, post-launch exceptions are `UNCERTAIN` with child tree cleanup, and every declared task always appears in the report (#256).
+
+### Changed
+
+- Release-gate guard tests derive the expected release-candidate matrix cell count from `publish.yml` instead of a literal, so a matrix change fails in PR tests rather than at release (#254).
+
+## [0.22.2] - 2026-10-21
+
+### Fixed
+
+- Release workflow expects all 10 release-candidate matrix cells (Python 3.11-3.15 x Ubuntu/Windows); v0.22.1 added 3.15 but kept the 8-cell check, so its `release-evidence` job refused and nothing was uploaded to PyPI. v0.22.1 is superseded by v0.22.2, which carries the same Python 3.15 and #249 fixes.
+
+## [0.22.1] - 2026-10-21 (superseded candidate)
+
+### Fixed
+
+- Python 3.15 support: `requires-python` cap raised to `<3.16`, 3.15 added to classifiers and the CI/publish matrices (full suite passes on CPython 3.15.0).
+- Concurrent first use of a fresh workspace no longer races on `workspace.generation` (#249): unique temp file per writer and atomic create-if-absent.
+
+## [0.22.0] - 2026-10-21
+
+### Added
+
+- Immutable cc/cx account-bound peers via `account bind|list|show`, protected root validation, scrubbed child environments and account-scoped session identities.
+
+- `peerhub batch run` validates flat task manifests, executes bounded parallel asks, and reports delivery status with cancellation and stable resume identities.
+
+### Known limits
+
+- ag multi-account is unsupported; bound-peer quota is not observed.
+
+## [0.21.6] - 2026-10-20
+
+### Fixed
+
+- Show exact 0.5% and tiny positive quota remainders consistently as `<1%`, including PEERS (#205, #241).
+- Keep on-pace conditional ETAs out of exhaustion headlines and EXHAUST-IN alerts without changing forecast policy (#210, #241).
+- Let explicit monitor snapshot groups override invalid display defaults (#229, #241).
+- Reject non-finite monitor intervals and timeouts before collection in both JSON schemas (#230, #241).
+- Retain buffered Codex JSON-RPC responses after app-server exit and safely ignore non-object messages (#232, #241).
+- Select shared-pool readiness evidence by capture-first parsed instant, then capture sequence (#239, #241).
+- Preserve existing agy pool drift and its check date after failed or unmeasured probes (#240, #241).
+
+## [0.21.5] - 2026-10-20
+
+### Fixed
+
+- ag empty responses name the cause: agy headless auto-denies tools that need the `command` permission and returns an empty response; the ask result now carries `denied_actions` and the CLI prints a one-line note (#195).
+- Monitor: a tiny non-zero quota remainder shows `<1%` (0% always means exhausted) and `cx reset credits` uses relative time (#189).
+
+## [0.21.4] - 2026-10-20
+
+### Added
+
+- Complete the ag exact model/pool registry for flash, argon, Claude opus/sonnet and GPT OSS slugs; add `ag.argon` (`gemini-4-argon-medium`, A-7D) as the tenth profile. Existing tiers remain unchanged; arbitrary-model monitor/readiness integration remains out of scope (#194).
+- `peerhub profile list` shows Known models (pool), with additive `known_models` JSON; the bounded guide includes argon and slug discovery (#194).
+
+### Fixed
+
+- Find quota reset evidence across all error lines, recognize cc `You've hit your 5-hour limit` and preserve hour-only resets such as `3pm` raw. Advice keeps uncertain-stream recovery requirements because a stream may remain quota-blocked after reset (#194).
+- Apply `PEERHUB_LIVE_AG_MODEL` to public ask measurements, annotate only cases applying it, and reject unknown registry slugs with a stale metadata hint (#194).
+- Monitor headers and EXHAUST-IN cells show `past forecast` when quota remains after a forecast passes, reserving `exhausted` for zero remaining quota; INSUFFICIENT means insufficient projection data (#194).
+
+## [0.21.3] - 2026-10-19
+
+### Fixed
+
+- Uncertain asks whose provider error is a quota/usage limit (ag exit 3, stderr-only errors) now report `provider_limit` and a one-line wait-for-reset note; status stays uncertain because edits cannot be excluded (#186).
+- Refusal classifier recognises cc limit phrasings such as `You've hit your limit`, `Claude AI usage limit reached` and `5-hour limit reached` (#186).
+- Live gate: `PEERHUB_LIVE_AG_MODEL` may replace the ag model when its default pool is exhausted; every JUnit case then records `live_ag_model_override`. For v0.21.3 the ag canary ran on `gemini-4-argon-low` (A-7D) because G-7D was exhausted: the packaged `ag.standard` model was NOT exercised (#191).
+- Live-gate quota canary waits 60s instead of 30s for slow cc usage probes (#183).
+
+### Changed
+
+- Monitor: the soonest-exhaust header says `exhausted` for an empty pool, probe age uses `2h57m`-style durations, and the INSUFFICIENT legend reads `window just started` (#189).
+
+## [0.21.2] - 2026-10-19
+
+### Changed
+
+- Share session receipt validation between session inspection and monitor, and use one profile layer loader for CLI configuration and runtime resolution (#177).
+- Remove the unused `format_dashboard` renderer and rename its regression test to identify the active `format_frame` renderer (#177, #178).
+
+### Fixed
+
+- Fence open stores on changes to either lineage marker (`workspace.generation` or `restore.epoch`), while allowing first-generation adoption without fencing existing connections (#177, #178).
+- Resolve monitor profiles from the selected store's workspace root (#177).
+- Bound context benchmark subprocess time and output, and resolve Windows `.cmd`/`.bat` shims through the shared binary resolver (#177, #178).
+
+### Docs
+
+- Document in-flight ask behavior across upgrades and restarts; wait for running asks (they lock dependency files), inspect results before re-sending, and recover from a broken upgrade (#175, #180, #181).
+- Align `ag` adapter documentation with its explicit `--writable` requirement and place deferred backlog start triggers and deliberate probe/response-field deferrals under `docs/STATUS.md` ownership (#167, #173, #177).
+
+## [0.21.1] - 2026-10-19
+
+### Changed
+
+- Uncertain ask guidance and guide now direct default-timeout asks to a new stream with explicit `--timeout-seconds` (long reviews: 1800 or more), preserving retry cautions (#169, PR #171).
+
+## [0.21.0] - 2026-10-18
+
+### Added
+
+- Cached-only `peerhub diag readiness [--json]`: configured profile readiness from stored quota and matching delivery evidence, with shared pools and contextual diagnostic actions; no provider calls or writes (#145, part 1).
+
+### Changed
+
+- Monitor QUOTA visual refresh S2 adds semantic colors, precise remaining bars, compact per-peer probe notes, a space-permitting state legend, and the soonest exhaustion summary (#147 S2).
+
+### Fixed
+
+- Skip oversized cx events when a later intact answer and completion establish delivery; preserve uncertainty for lost terminal evidence (#164, part A).
+
+## [0.20.0] - 2026-10-18
+
+### Breaking
+
+- **Bare `peerhub` exit 2 -> 0:** Invoking `peerhub` without arguments now prints the offline `peerhub guide` and exits successfully (#121, #153).
+- **Native `ag` requires explicit `--writable`:** Because `agy` does not enforce a read-only sandbox when `--mode accept-edits` is omitted, native `ag` execution fails closed before spawn (`PrespawnError` / `failed_not_started`) unless `--writable` is set. Cached replay of acknowledged requests still returns before policy validation (#140).
+- **Single-peer ask stream fencing:** `peerhub ask` rejects targeting a different peer on a stream with established `ask:` prompt records (`StreamPeerMismatchError`, exit 2, guidance `ask_stream_peer_mismatch`) (#125).
+- The deprecated monitor `--legacy` alias reaches its scheduled sunset and is no longer accepted in v0.20.0. Use `peerhub monitor --json --schema-version 1.1` for the frozen machine contract; grouped human output remains the default.
+
+### Added
+
+- Guidance registry (`peerhub/cli/recovery.py`) maps ask outcomes to meanings, causes, recovery argv, cautions, documentation, and contextual exit codes. Offline `peerhub explain CODE [--json]` exposes exact-code recovery guidance (#117, #150).
+- Offline AND-token lessons lookup through `peerhub explain <free words>`, packaged `lessons.toml`, generated `docs/lessons.md` with drift checks, and a compact guide pointer (#117, #150).
+- Factual tool-only turn completion metadata (`empty_response: true`, `task_effects: "unverified"`) when a provider completes tool actions without a final text message (#126, #150).
+- Argon `A-7D` quota pool: group-derived Antigravity pool labels (`G-*`, `3P-*`, `A-*`), `gemini-argon-wtu-weekly` mapping to `A-7D`, and exact `gemini-4-argon-{low,medium,high}` model mappings in both model-profile artifacts (defaults revision `2026-10-18.1`), backed by raw usage fixtures and parser tests (#149).
+- Weekly Dependabot updates for pip and GitHub Actions, plus `SECURITY.md` with vulnerability reporting guidance and supported-version scope (#151).
+
+### Changed
+
+- Monitor quota-first dashboard: one-line status header with UTC timestamps and database source, followed by a deterministic QUOTA table (`PEER POOL REM [bar] RESET-IN PACE STATE AGE`; `EXHAUST-IN` at widths of at least 100 columns). Quota rows precede PEERS, EXECUTION, SESSIONS, USAGE, and CONTEXT; short viewports disclose omitted rows with `peerhub monitor --snapshot --group capacity --expand`. Stale and unknown rows preserve identity and reasons; snapshot rendering does not synthesize a refresh (#146).
+- Remaining-quota bars fill consistently, all capacity rows stay together, and reset countdowns are separated from burn forecasts. USAGE falls back to input plus output tokens and shows cache hit percentage when provider total tokens are absent (#146, #147).
+- Missing-store errors include the selection source, a quoted creation command using global `--db`, and `Learn: peerhub guide` (#121).
+- `pending_earlier_record` guidance describes processed-status-dependent outcomes (`delivered`, `not_executed`, `failed_not_started`, `uncertain`); explain JSON represents context-dependent exit codes as lists (#135).
+
+### Fixed
+
+- Monitor QUOTA `RESET-IN` counts down from measured provider `resets_at` timestamps; stale and unknown observations retain `-` (#146).
+- Monitor displays cx reset credits and soonest expiry from existing read-only evidence; fixture coverage verifies cc last-good quota and AGE survive a `/usage` timeout (#157).
+- Windows stderr decoding consults console output and OEM code pages (`GetConsoleOutputCP` / `GetOEMCP`) before UTF-8 replacement, preserving localized launcher errors including cp949 messages; launch failures receive `ask_launch_failed` guidance (#120).
+- Bounded terminal provider error summaries survive verbose startup stderr; aggregate cx response text is retained unless explicit phase metadata distinguishes final text from commentary (#127).
+- Review follow-ups add an empty-response stderr note, restrict selector guidance to actual selector argument errors, and provide specific guidance for unsupported store schemas, compare-and-swap conflicts, and idempotency conflicts (#153).
+
+### Docs
+
+- Peer sandbox limits and an installed-CLI profile smoke recipe, linked from the documentation index (#134, #148).
+- `ag` silence-timeout guidance: leave it unset or set it at least as high as `--timeout-seconds`; long-task examples use `--timeout-seconds 7200` (#118).
+- Windows upgrade instructions: stop monitor, upgrade, then restart; explain temporary PyPI index lag (#123).
+- Generated guidance and session lifecycle reference with registry parity checks, qualified session-state definitions, safe actions, and contextual exit codes (#135).
+- Windows PowerShell operations guide covering parallel asks, `$using:`, quoting, `--query-file`, non-ASCII paths, and parser-verified examples (#136).
+- Aligned guide, README, remote-ask, and migration documentation with current store selection, write-policy, and recovery rules (#130, #134, #148).
+
+## [0.19.0] - 2026-10-17
+
+### Breaking
+
+- **Implicit `./peerhub` store discovery removed:** Removed implicit `<cwd>/peerhub` subfolder walk during store discovery (owner-approved O-1 in October 2026 audit). Store discovery now searches `.peerhub/core.db` in the current directory and parent directories only. Explicit `--db PATH`, `PEERHUB_DB`, and `--workspace` selection are unchanged. When no store is selected and a legacy `<cwd>/peerhub` store exists, missing-store error emits a hint to use `--db` pointing to it; stores of other schema versions remain refused as usual.
+- **Bare monitor changes:** Default monitor viewport prioritization now ranks `capacity` and `peers` ahead of other low-priority groups in short viewports (default behaviour change), dropping other groups before clipping quota rows. Loaded quota rows (`capacity` and peers quota) are shown in full by default across all pools and windows without `--expand`; in short terminals rows beyond the viewport are disclosed as `+N rows hidden by terminal height` (distinguishing loaded data from displayed rows). When a detail loop stops early due to viewport height, one line `+N rows hidden by terminal height` is emitted with reserved space.
+
+### Added
+
+- `peerhub monitor --expand`: human dashboard option (supporting watch and `--snapshot`) rendering all loaded rows of detail groups (`sessions`, `usage`, `context`, `runtime`) instead of capping at 2 rows (quota is always fully shown; `--expand` applies to other groups). Expanded session rows include the stable session handle. Bounded by existing DB read caps (100) with truncation disclosure; rejects `--expand` with `--json` (Slice 1).
+- Quota displayed by default: loaded quota rows (`capacity` and peers quota) are shown in full by default across all pools and windows without `--expand`; in short terminals rows beyond the viewport are disclosed as `+N rows hidden by terminal height` (distinguishing loaded data from displayed rows).
+- Peers pools: model pools and observed versions metadata in `docs/model-profiles/model-profiles.json` and packaged `model-defaults.toml` with cross-artifact parity verification (S1); multi-pool selection in monitor peers view selecting minimum remaining quota across fresh measured pools for mapped profile models; explicit `incomplete` and `account-wide`/`unmapped` status handling (S2).
+- Drift report persistence inside quota observation payload, retaining unknown bucket IDs and comparing installed CLI versions against packaged baselines (S3).
+- Monitor model facts drift line (`Facts: needs_recheck (...) - refresh-model-profiles`) and detailed JSON output without extra probes (S4).
+- Offline `peerhub guide` subcommand (<=60 lines, ~900 tokens) providing `.standard`-first profile table, session reuse examples, delivery safety guidance, discovery commands, and drift recovery (S5).
+- Compact Safety section in `peerhub guide` detailing per-peer write boundaries (cx sandbox enforced, cc enforced, ag NOT enforced per issue #140), uncertain/pending_earlier_record recovery rules, core.db store hazards, cost side effects, and secrets persistence.
+- Knowledge Placement Policy in `docs/knowledge-placement.md` (13-point policy) governing installed-release essentials, evidence-dependent lessons, and safety guidance placement; linked in `CONTRIBUTING.md` and `.github/PULL_REQUEST_TEMPLATE.md`.
+- Efficiency section in `peerhub guide` (<=3 lines) covering role-based stream reuse, `.standard`-first economical baseline, and `--query-file`/`--json` transport choices.
+- Report Issues section in `peerhub guide` (<=3 lines) detailing repository issue submission, `gh issue list --search` triage, environment details, and privacy redaction.
+- Guide impact policy in `CONTRIBUTING.md`, PR verification checklist in `.github/PULL_REQUEST_TEMPLATE.md`, and `guide-impact` issue label for tracking safety-fact updates across PRs.
+- Bounded delta reads in Session Bridge for native, local history, and redirect-candidate delta queries, paging reads and stopping before the current record.
+
+### Changed
+
+- Documentation diet: archived obsolete 10,368-line call map (`peerhub-production-call-map-R1.json`) and 4 historical debate documents (4,777 lines across session monitoring/reuse/usage review) to Git history, backed by a comprehensive archival ledger (`docs/history/ledger-2026-10-17.md`) preserving retrieval commands, SHA-256 hashes, and accepted/rejected/deferred decisions. Shrunk `docs/design/README.md` to active/deferred/history links and unified status ownership under `docs/STATUS.md`.
+- Monitor `--legacy` sunset extended to 0.20.0: explicitly extended the sunset of the hidden deprecated `--legacy` alias (and frozen schema 1.1 watch) through 0.19.x to 0.20.0; removal deferred as no removal evidence is needed and existing callers remain supported.
+
+### Fixed
+
+- Preserved write access on resumed Codex (`cx`) sessions when `--writable` is enabled by passing `-c sandbox_mode="workspace-write"` on `exec resume` (resumed sessions previously defaulted to read-only sandbox mode, dropping write permissions even when the session was created writable). Safe read-only (`-c sandbox_mode="read-only"`) is maintained when `--writable` is not set. Scoped guaranteed read-only sandbox enforcement to `cx` only; documented `cc` read-only enforcement via headless permission denial and `ag` read-only as provider-controlled without sandbox enforcement (known limitation: headless `agy` does not enforce a read-only boundary when `--mode accept-edits` is omitted). Added opt-in live canary tests for read-only sentinel creation.
+- ASCII and plain monitor separators: replaced Unicode middle dot (`·`) with ASCII pipe (`|`) in `--view plain` and non-Unicode outputs, avoiding `?` replacement artifacts in ASCII terminal environments (#114).
+- Redirected `--format auto` JSON: `--format auto` emits JSON when standard output is not a TTY (redirected or piped) (#114).
+- Missing-store JSON error parity: core read commands emit structured JSON (`{"status": "UNAVAILABLE", ...}`) when a database is not found and JSON output is requested (or under redirected `--format auto`), matching the machine error contract (#114).
+
+## [0.18.2] - 2026-10-17
+
+### Added
+
+- Monitor peers group (default set): per peer quota -> profile/model [config layer] -> latest session (fresh/reused, generation) -> context; unknown stays unknown, stale quota is shown as STALE, no model-specific quota-pool inference, sample truncation disclosed.
+- Model-fact provenance: footer with revision, checked date/age and source commands; per-profile source in docs/model-profiles/model-profiles.json; 2026-10-16 CLI observations (cc 2.1.301, codex 0.163.0, agy 1.4.0). Profiles unchanged; agy gemini-4-argon-* noted as available, not selected.
+
+### Changed
+
+- **Breaking - store schema:** schema version 4. Stores written by this version cannot be opened by earlier releases (they refuse with their existing future-schema error); back up .peerhub/core.db before first use. Core runtime connections come from one factory (WAL, busy_timeout, foreign_keys, recursive_triggers).
+
+### Notes
+
+- Extension DDL ownership, trigger-definition verification and the rest of the schema-v2 proposal are intentionally deferred (see docs/history/design/monitor-peers-view-2026-10-16.md).
+
+## [0.18.1] - 2026-10-16 (superseded candidate)
+
+_Never published as a release; shipped in v0.18.2._
+
+### Changed
+
+- Make the grouped TTY monitor adapt to terminal height and width, prioritize
+  important group summaries, and show the selected database/source plus safe
+  read-error context. Refresh warnings and token-use stops are visible in the
+  frame; resize redraws reuse the cached snapshot.
+
+## [0.18.0] - 2026-10-16
+
+### Changed
+
+- **Breaking — monitor output defaults:** bare `peerhub monitor` now renders a group-aware
+  visual dashboard on TTYs and aligned plain sections when redirected. JSON is
+  explicitly machine-oriented (`--json`, schema 2.0 by default); the captured
+  schema 1.1 contract remains available with `--schema-version 1.1`. The hidden
+  `--legacy` alias is deprecated through 0.18.x and will be removed in 0.19.0.
+  Existing schema 1.1 scripts should use `--json --schema-version 1.1` explicitly.
+- Monitor group selection, catalog, defaults, snapshot behavior, and provider
+  collection cadence are unchanged.
+
+## [0.17.0] - 2026-10-16 (superseded candidate)
+
+_Never published as a release; shipped in v0.18.0._
+
+### Changed
+
+- **Breaking — monitor default output:** bare `peerhub monitor` now watches the
+  selected grouped view in human and JSON modes, replacing the prior compact
+  schema 1.1 dashboard. Existing ungrouped dashboard consumers can use
+  `peerhub monitor --legacy`; explicit `--group` continues to select grouped
+  schema 2 output and cannot be combined with `--legacy`. See
+  `peerhub monitor groups` for the ordered group catalog and descriptions.
+
+### Fixed
+
+- Detect peers omitted by the bounded monitor scope sample and mark execution
+  and coverage as partial instead of reporting a complete sample.
+
+## [0.16.1] - 2026-10-16
+
+### Added
+
+- Grouped read-only monitoring for sessions, delivery execution, usage, context,
+  runtime provenance, capacity, coverage, and store health. Queries are bounded,
+  share a consistent snapshot, and do not invoke provider CLIs.
+- Capacity views include typed quota projections and source/pool provenance;
+  context remains unknown unless provider evidence proves its identity and freshness.
+
+### Fixed
+
+- Corrected scale-test inventory classification and provider usage normalization,
+  including timezone handling for quota reset dates.
+
+## [0.16.0] - 2026-10-14
+
+### Added
+
+- **CLI inspection and monitoring:** grouped read-only status, profile, session,
+  diagnostic and observation views around shared projections. Output schemas and
+  monitor cadence are consistent across text and JSON consumers. List and
+  session reads are bounded; Core record totals still scan history. Inspection
+  commands do not mutate state.
+- **Session reuse PR3:** Python `ask(fresh=True)` / `ask(session=HANDLE)` and
+  mutually exclusive CLI `--fresh` / `--session HANDLE`. Fresh sessions receive
+  bounded Stream catch-up. Exact selection validates scope, lineage, adapter,
+  effective binding and continuity; rejection never allocates a substitute.
+- Durable normalized selectors participate in request identity. Replay returns
+  the original session snapshot after expiry; changed selectors conflict.
+  Definitive unstarted queued selector failures atomically commit rejection
+  evidence, result and Offset progress, preserving uncertain-execution guards.
+- **Breaking — complete request identity:** new prompts include adapter
+  fingerprint and workspace lineage. Changed proofs conflict before replay;
+  older prompts lacking them remain inspectable but cannot replay through ask.
+- **Session reuse PR2:** retained session history with opaque handles, monotonic
+  generations and an MRU pointer. Default asks choose the latest compatible
+  retained session, including an older binding that becomes compatible again.
+  Retention caps each peer/Stream at 20 non-tombstoned sessions and expires
+  sessions after more than 30 days of inactivity; audit tombstones remain.
+- Fenced, exactly-once STARTED call receipts and terminal telemetry receipts
+  update monitoring counters atomically. Unprovable legacy totals remain null;
+  billing usage does not become context occupancy.
+
+### Changed
+
+- **Profiles — model defaults refreshed (#96):** `cc.standard` now selects
+  `claude-haiku-5-5`; `ag.deepthink` selects `claude-sonnet-5-5-high`, replacing
+  retired `gemini-3.1-pro-*` models. The intermediate `ag.pro` profile is
+  removed in this release.
+  Availability still depends on the provider catalog and quota.
+- **CI — triggers narrowed:** branch pushes no longer start the full matrix;
+  pushes to `main`, pull requests targeting `main`, and manual dispatch still do.
+- **Breaking — model profiles:** *.pro removed (retired IDs raise the existing unknown-profile configuration error); cx.effort medium (`gpt-6.1-sol`); ag.effort flash-medium (`gemini-3.8-flash-medium`). 9 profiles retained: `{cc,cx,ag}.{standard,effort,deepthink}`.
+- **Breaking — PR2 ask output:** JSON always carries nullable `session` and
+  `error`; text output ends with one session trailer after allocation. Scoped
+  request-id replay returns the original durable handle/mode/reason/telemetry
+  snapshot without session lookup or provider execution. Selector-less historical
+  asks remain inspectable but have no replay shim; proven unstarted legacy
+  prompts are consumed with `legacy_selector_unsupported`, and uncertain work
+  remains blocked. Registry/receipt migration is atomic and idempotent.
+
+- **Breaking — session reuse PR1:** removed PeerHub `ask --resume`, the Python
+  `ask(resume=...)` keyword and runtime caller preference, without an alias.
+  Ordinary asks reuse the compatible current peer/Stream session; use a dedicated
+  Stream for a separate task. Vendor resume arguments remain adapter details.
+
+### Fixed
+
+- The live release gate accepts the session telemetry receipt in terminal
+  evidence, stops after a failed stage to avoid further provider calls, and
+  removes stale stage XML before a new run.
+- `diag health` now reports `PARTIAL` with a nonzero exit code when a requested
+  observation database cannot be read, instead of hiding that failure behind
+  an otherwise healthy store result.
+- **Termination confirmation — stuck-streams PR 1 (#95):** timeout, abort, and
+  error evidence now records whether the whole process tree was confirmed
+  terminated. A dead parent with surviving children remains unconfirmed;
+  termination evidence alone does not automatically unblock a timeout.
+- **Output drain-and-truncate — stuck-streams PR 2 (#97):** exceeding the output
+  cap no longer kills the provider. Pipes keep draining while retained output
+  preserves a bounded head and tail and reports `output_truncated`. Bounded
+  event parsing can still capture completion and usage beyond the retained text;
+  oversized or malformed events cannot establish successful completion. Total
+  and silence deadlines still apply.
+- **Provider refusal classification — stuck-streams PR 3 (#98):** quota,
+  usage-limit, invalid-model, and authentication refusals with sufficient
+  pre-work evidence return `NOT_EXECUTED`, consume the prompt without replay,
+  and leave the stream reusable on a clean session generation. Ask and diag
+  expose the refusal reason and available reset time. Process certainty stays
+  `STARTED`; failures after tool execution, incomplete evidence, and writable
+  Agy refusals remain uncertain. Successful answer text cannot trigger refusal
+  settlement; repeating a request ID returns its stored refusal.
+- Retained-session startup seeds historical counters/scopes only during initial
+  migration or when a seed table is absent, avoiding lifetime-history aggregation
+  on every ask. Atomic upgrade and monotonic generation allocation are preserved.
+- Ask execution evidence now selects only the requested record/peer deliveries
+  in SQL, instead of loading the peer's lifetime evidence history. Extension-owned
+  delivery/evidence indexes also accelerate replay and per-stream refusal reads;
+  attempt ordering, certainty and retained session identity are unchanged.
+- Resume capability is independent of each call. Native context watermarks stay
+  at the consumed prompt, so concurrent records and later same-peer responses
+  enter the next delta. The idempotent writer upgrade corrects known CLI capability
+  values and invalidates old native continuity lacking complete context proof,
+  preserving custom local sessions, immutable replay and uncertain blocking.
+
+## [0.15.2] - 2026-10-12
+
+Contains the work planned for 0.15.1, which was never tagged or published:
+the live gate caught an IANA timezone regression, so 0.15.2 supersedes it.
+
+### Fixed
+
+- **Timezone — IANA zones rejected in the 0.15.1 candidate:** resolve Claude `/usage` IANA
+  names such as `Asia/Seoul`, `America/New_York` and `America/Los_Angeles` with
+  standard-library `ZoneInfo`, preserving DST-aware reset dates derived from
+  `now` in the resolved zone and fixed offsets for known abbreviations. Declare
+  `tzdata` for hosts without an IANA database, including Windows. Missing
+  timezone data yields `UNAVAILABLE` with reason `timezone_database_missing`;
+  unknown names retain `unsupported_timezone:<name>`.
+
+- **Privacy — dashboard JSON serialization:** replaced blanket `asdict()` in
+  `dashboard_data()` with explicit serialization. Raw reset-credit tokens
+  (`id_ref`) are removed and replaced with 12-character SHA-256 hashes
+  (`id_hash`) matching `diag quota`. Unallowlisted activity, quota, and
+  diagnostic payload fields are scrubbed from dashboard JSON output
+  in `peerhub diag --json` and `peerhub monitor --json`.
+- **Timezone — quota reset parsing:** resolved known timezone abbreviations
+  (`EDT`, `EST`, `CDT`, `CST`, `MDT`, `MST`, `PDT`, `PST`, and similar) to fixed
+  UTC offsets in Claude usage probe parsing. Derived the calendar date from `now`
+  converted to the resolved target timezone instead of local system time, fixing
+  up to 13-hour reset offsets across day/midnight boundaries. Explicit unsupported
+  timezones now fail closed as `UNAVAILABLE` evidence with reason
+  `unsupported_timezone:<name>` instead of silently falling back to local time.
+- **Display — header wide-character path truncation:** truncated header store
+  path segments by cumulative display width using `visible_len` instead of code-point
+  slicing, preventing header splitting across lines when file paths contain wide
+  (e.g. Korean) characters.
+
+## [0.15.0] - 2026-10-12
+
+### Changed
+
+- **BREAKING — projection JSON:** `status` is replaced by `state`;
+  `basis` and `exhausts_before_reset` are removed. Consumers must use the single
+  `projection` object with `pace_pt`, `projected_at_reset`, `state`,
+  `exhaustion_at`, `measured_at`, `anchor_basis` and `reason`. No compatibility
+  aliases are emitted. The optional `recent_samples` projection argument is
+  removed; forecasts use conditional window averages. Dashboard JSON also
+  supplies `forecast_basis` and the shared `threats` summary.
+- **BREAKING — forecast thresholds:** forecasts require at least 5 percentage
+  points used and 10% elapsed for windows shorter than one day, or 20% elapsed
+  for windows of at least one day. Supported projected usage at reset must reach
+  105% to be a threat; lower values are on pace. Below either support gate the
+  state is `insufficient`. Fresh measured exhaustion takes precedence over
+  support gates. Numeric PACE remains available with consistent anchors even
+  below the forecast gates. Thresholds are policy, not accuracy guarantees;
+  inferred reset-minus-duration anchors remain unvalidated and conditional.
+- **BREAKING — store behavior:** monitor and diagnostics return exit **5** for
+  a missing selected store before any provider probes. They never implicitly
+  create a store or redirect an explicit missing path. Initialize deliberately
+  with `peerhub --db <path> peer register --peer <id> --name <name>`.
+  Observation refresh also refuses a missing automatically selected store;
+  explicit `--db`/`PEERHUB_DB` collection bootstrap behavior is retained.
+- **BREAKING — screen layout:** monitor and diagnostics now show a threat
+  summary, one stable pool table (usage, PACE(pt), reset, forecast, freshness),
+  credits, latest asks, probe health and one legend/controls line. The WIN column
+  and per-row conditional suffix are removed. Update text-output consumers.
+  Supported TTY/VT output redraws in place; non-TTY/no-VT output appends one
+  escape-free frame per cycle. JSON emits one object per cycle.
+
+### Added
+
+- Read-only `python -m tools.quota_backtest --db <store> [--json]` replays the
+  shared engine and reports completed-window threat/exhausted, false alarm,
+  missed and quiet/ok classes. Open windows are not scored. Zero completed
+  exhausted windows means accuracy is **not demonstrated**.
+- CHANGELOG-derived release bodies via
+  `python -m tools.release_notes --version X.Y.Z`; supplying the extracted section
+  is a manual draft-release step.
+
+### Fixed
+
+- Singular threat wording and a terminal-width legend/controls line.
+- TTY cursor restoration, shrinking frames, resize handling and bounded redraw
+  cadence; countdown redraws do not collect extra observations.
+- Documentation removes unsupported recent-rate and everyday-test timing claims
+  and aligns opt-in xdist and disposable-venv guidance.
+
+## [0.14.0]
+
+### Added
+
+- Quota exhaustion projections and a refreshed monitor dashboard; `monitor
+  --system-dir` and store path display (#80).
+- Untested remote-ask SSH recipe and A2A inbound-server design record (#79).
+
+### Fixed
+
+- ACL-safe writable canary workspaces, clearer unconfirmed Windows kill errors
+  and neutral native-resume prompts (#76).
+- Store-selection guidance for monitor/refresh and maintainer handoff docs
+  (#74, #77, #78). Version prepared in #81.
+
+## [0.13.0]
+
+### Added
+
+- Opt-in real-provider canaries for usage, native resume, writable asks and
+  cancellation (#72).
+- Maintainer release/evidence guidance, Core recipe, AGENTS.md and platform
+  limitations (#68, #70).
+
+### Changed
+
+- Requirement-to-test links derive from the catalog SSOT; M2/M3 dimension
+  checks close catalog gaps (#71).
+- Current spec and documentation are English (#67).
+
+### Fixed
+
+- Quota validity, explicit binary override, shared process-tree kill,
+  console warnings and diagnostic tool errors (#69). Version prepared in #73.
+
+## [0.12.6]
+
+Explicit native resume for cc/cx/ag.
+
+## [0.12.5]
+
+Per-ask usage telemetry, bounded catch-up and native process-tree cancellation.
+
+## [0.12.4]
+
+Candidate-bound M2/M3 catalog release evidence.
+
+## [0.12.3]
+
+Unified verification, tested distribution bytes and enforced slow/E2E live gates.
+
+## [0.12.2]
+
+Writable asks, A2A 1.0 wire and retirement of the v0 runtime surface.
+
+## [0.12.1]
+
+Windows process-tree cancellation confirmation.
+
+## [0.12.0]
+
+Extension-first public CLI cutover and package support matrix.
+
+## [0.11.0]
+
+M1 Core, first-party extensions, real adapters and release gates.
+
+## [0.10.1]
+
+Packaged provider model-profile refresh.
+
+## [0.10.0]
+
+Smart lifecycle parity: backup, restore and workspace reset.
+
+## [0.9.1]
+
+Release: prepare v0.9.1 patch release and decouple live gate (historical tag).
+
+## [0.9.0]
+
+Ci(publish): decouple PyPI publish from the self-hosted live gate (historical tag).
+
+## [0.8.0]
+
+Release: prepare v0.8.0 profile and CLI audit (historical tag).
+
+## [0.7.0]
+
+Chore(release): bump version to 0.7.0 (historical tag).
+
+## [0.6.0]
+
+Chore(release): bump version to 0.6.0 (historical tag).
+
+## [0.5.0]
+
+Chore(release): bump 0.4.0 -> 0.5.0 -- R4/P4b governance gateway convergence + quality audit (historical tag).
+
+## [0.4.0]
+
+Chore(release): bump 0.3.0 -> 0.4.0 -- R0-R5 roadmap + D-CTX Increment 1 complete (historical tag).
+
+## [0.3.0]
+
+Chore(release): bump 0.2.0 -> 0.3.0 -- dotdir consolidation backlog complete (historical tag).
+
+## [0.2.0]
+
+Docs+chore(release): reflect completed AI-collaboration integration fixes, bump 0.1.16 -> 0.2.0 (historical tag).
+
+## [0.1.16]
+
+Docs: reflect completed LegacyTranslator retirement across README and design docs (historical tag).
+
+## [0.1.15]
+
+Feat(adapters): add cx.effort and cx.deepthink profile tiers with reasoning-effort support (historical tag).
+
+## [0.1.14]
+
+Feat(config): layered model and profile configuration with workspace/global/default precedence (historical tag).
+
+## [0.1.13]
+
+Chore(release): bump version 0.1.12 -> 0.1.13 (historical tag).
+
+## [0.1.12]
+
+Chore(release): bump version 0.1.11 -> 0.1.12 (historical tag).
+
+## [0.1.11]
+
+Chore(release): bump version 0.1.10 -> 0.1.11 (historical tag).
+
+## [0.1.10]
+
+Chore(release): bump version 0.1.9 -> 0.1.10 (historical tag).
+
+## [0.1.9]
+
+Chore(release): bump version 0.1.8 -> 0.1.9 (historical tag).
+
+## [0.1.8]
+
+Docs(readme): fix pip install version pin and entrypoint claim (historical tag).
+
+## [0.1.7]
+
+Fix(telemetry): use dynamic version in dashboard header (historical tag).
+
+## [0.1.6]
+
+Feat(telemetry): user-friendly dashboard UI, intuitive header badges, and visual failover routing indicators (historical tag).
+
+## [0.1.5]
+
+Feat(telemetry): dynamic viewport height budgeting, guaranteed SUMMARY visibility, and fixed column alignment (historical tag).
+
+## [0.1.4]
+
+Feat(telemetry): pure Python statusline command, CC source_msg countdown parser, and adaptive SUMMARY layout (historical tag).
+
+## [0.1.3]
+
+Feat(telemetry): calibrated live telemetry collector to match P: ground truth (historical tag).
+
+## [0.1.2]
+
+Feat(diag): dynamic quota/context refresh, countdown engine, ESC exit, and responsive TUI (historical tag).
+
+## [0.1.1]
+
+Fix(broadcast): use PipeRunnerConfig to probe target peer versions (historical tag).
+
+## [0.1.0]
+
+Fix(cli): use dynamic workspace_home_id detection to prevent identity mismatch (historical tag).

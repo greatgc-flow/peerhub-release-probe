@@ -1,0 +1,21 @@
+{
+ "R1": "The monitor's first line stays on screen at 118×37 in compact and expand.",
+ "R2": "Compact and expand hide n/a pools by default.",
+ "R3": "Compact and expand share section order.",
+ "R4": "Both monitor views show the Guide link in the header when links are enabled.",
+ "R5": "F-7D appears under C-7D and is limited by it.",
+ "R6": "PACE shows 0.00 for an unused window and uses two decimals.",
+ "R7": "The RUNNING count equals the number of active asks.",
+ "R8": "Expanded SESSIONS shows `uses N`.",
+ "R9": "Narrow terminals drop POOLS columns by one priority: the more static a fact, the earlier it goes; the pool name and the bar stay last (owner, 2026-11-30).",
+ "R10": "Confirmed dead workers release leases and clear gone alerts.",
+ "R11": "An agy quota probe must spend zero model turns. The token guard rejects consumption.",
+ "R12": "`peerhub diag --plan` is the AI view with pools, load and RAM.",
+ "R14": "Reset short windows hold without gating another pool. Both monitor views keep one `reset · refresh pending` child row under the weekly parent, with no bar or PACE (#495). Both views hide other expired readings.",
+ "R15": "Both monitor views count running asks beyond the scope detail cap.",
+ "R16": "QUOTA groups pools by peer and orders peer groups and families by POOLS rank, keeping children under their parents.",
+ "R-plan-omitted-na": "A quota window the account's plan omits (the provider reports it absent) stays `n/a` after its observation ages: `diag --plan`, bare `diag` and both monitor views never show it as blocked, unknown or aged, and it never gates another pool. A window the plan stopped reporting stays retired after the newer report ages.",
+ "R-view-only-rounding": "Quota facts keep provider precision from probe to store to JSON; only the view layer rounds or pads. Decisions (exhausted, blocked, PACE bands, reports) use unrounded values; exhaustion means an observed zero reserve.",
+ "R-adapter-boundary": "Each AI CLI's peculiarities are handled in its adapter; shared code uses one common adapter interface and names no provider.",
+ "R-platform-support": "During the temporary support window, PeerHub supports Windows with Python 3.14 and 3.15. The declared support, candidate CI and installed-distribution matrix match."
+}

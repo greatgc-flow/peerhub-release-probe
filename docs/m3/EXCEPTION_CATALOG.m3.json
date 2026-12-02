@@ -1,0 +1,399 @@
+{
+  "version": "3.0.0",
+  "generated_at": "2026-10-06T00:00:00Z",
+  "catalog_hash": "m3-exceptions-freeze-r1",
+  "exceptions": [
+    {
+      "id": "EXC-056",
+      "name": "SearchIndexCorruptedError",
+      "trigger": "Search index database or FTS5 table is damaged, corrupted, or unreadable.",
+      "disposition": "REJECTED",
+      "rationale": "Corrupted derived views must trigger recovery rather than returning invalid search results.",
+      "tests": [
+        "SRC-010"
+      ]
+    },
+    {
+      "id": "EXC-057",
+      "name": "SearchProvenanceMissingError",
+      "trigger": "Attempted to emit a search result without valid source_ref or source_watermark.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 2: Search rebuildable + provenance always.",
+      "tests": [
+        "SRC-002"
+      ]
+    },
+    {
+      "id": "EXC-058",
+      "name": "SearchQuerySyntaxError",
+      "trigger": "Search query syntax is invalid or violates query parser grammar.",
+      "disposition": "REJECTED",
+      "rationale": "Query parser validation.",
+      "tests": [
+        "SRC-009"
+      ]
+    },
+    {
+      "id": "EXC-059",
+      "name": "SearchIndexRebuildOrderError",
+      "trigger": "Search rebuild invoked without access to authoritative CoreStore.",
+      "disposition": "REJECTED",
+      "rationale": "Derived view rebuild requires authoritative sources.",
+      "tests": [
+        "SRC-008"
+      ]
+    },
+    {
+      "id": "EXC-060",
+      "name": "MemoryNotFoundError",
+      "trigger": "Requested memory item ID does not exist in store.",
+      "disposition": "REJECTED",
+      "rationale": "Missing memory identifier.",
+      "tests": [
+        "MEM-003"
+      ]
+    },
+    {
+      "id": "EXC-061",
+      "name": "MemoryStateTransitionError",
+      "trigger": "Attempted illegal transition on memory item lifecycle.",
+      "disposition": "REJECTED",
+      "rationale": "Memory lifecycle state machine enforcement.",
+      "tests": [
+        "MEM-004"
+      ]
+    },
+    {
+      "id": "EXC-062",
+      "name": "MemorySourceRewriteForbiddenError",
+      "trigger": "Attempted to mutate or overwrite raw record or artifact from memory operation.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 3: Memory is derived, never source truth.",
+      "tests": [
+        "MEM-001"
+      ]
+    },
+    {
+      "id": "EXC-063",
+      "name": "ContextPackBudgetExceededError",
+      "trigger": "Context pack construction exceeds explicit token budget constraint.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 4: Context pack bounded.",
+      "tests": [
+        "MEM-005"
+      ]
+    },
+    {
+      "id": "EXC-064",
+      "name": "NoEligibleRouteCandidateError",
+      "trigger": "No candidates meet capability, health, or policy constraints.",
+      "disposition": "REJECTED",
+      "rationale": "Routing failure when candidate set is empty or disqualified.",
+      "tests": [
+        "RTG-009"
+      ]
+    },
+    {
+      "id": "EXC-065",
+      "name": "RoutingExecutionAttemptForbiddenError",
+      "trigger": "Attempted to dispatch or execute work directly from router.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 7: Routing selects; it does not execute.",
+      "tests": [
+        "RTG-001"
+      ]
+    },
+    {
+      "id": "EXC-066",
+      "name": "RoutingPolicyViolationError",
+      "trigger": "Routing policy configuration is invalid or missing required weights.",
+      "disposition": "REJECTED",
+      "rationale": "Strict policy validation.",
+      "tests": [
+        "RTG-004"
+      ]
+    },
+    {
+      "id": "EXC-067",
+      "name": "RoutingUnknownEvidencePolicyError",
+      "trigger": "Attempted to bypass fail-safe UNKNOWN evidence policy.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 8: UNKNOWN stays unknown per policy.",
+      "tests": [
+        "RTG-006"
+      ]
+    },
+    {
+      "id": "EXC-068",
+      "name": "ApprovalNotFoundError",
+      "trigger": "Specified approval_id was not found in database.",
+      "disposition": "REJECTED",
+      "rationale": "Non-existent approval token requested or consumed.",
+      "tests": [
+        "APP-002"
+      ]
+    },
+    {
+      "id": "EXC-069",
+      "name": "ApprovalStateTransitionError",
+      "trigger": "Illegal state transition attempted on approval request.",
+      "disposition": "REJECTED",
+      "rationale": "Approval lifecycle state machine enforcement.",
+      "tests": [
+        "APP-003"
+      ]
+    },
+    {
+      "id": "EXC-070",
+      "name": "ApprovalExpiredError",
+      "trigger": "Attempted to approve or consume an expired approval token.",
+      "disposition": "REJECTED",
+      "rationale": "Approval token validity window expired.",
+      "tests": [
+        "APP-004"
+      ]
+    },
+    {
+      "id": "EXC-071",
+      "name": "ApprovalAlreadyConsumedError",
+      "trigger": "Attempted to consume an approval token that has already been consumed.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 11: Approval tokens are strictly single-use.",
+      "tests": [
+        "APP-005"
+      ]
+    },
+    {
+      "id": "EXC-072",
+      "name": "ApprovalEffectMismatchError",
+      "trigger": "Target effect payload does not match approved digest.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 11: Exact-effect binding prevents payload alteration.",
+      "tests": [
+        "APP-006"
+      ]
+    },
+    {
+      "id": "EXC-073",
+      "name": "PlanBoundExceededError",
+      "trigger": "Execution exceeded plan bounds (max_depth, max_steps, max_fanout, timeout).",
+      "disposition": "TERMINATED",
+      "rationale": "Invariant 9: Orchestration always bounded.",
+      "tests": [
+        "ORC-003",
+        "ORC-004"
+      ]
+    },
+    {
+      "id": "EXC-074",
+      "name": "AmbiguousExecutionReplayForbiddenError",
+      "trigger": "Attempted to blindly retry non-idempotent step with MAY_HAVE_STARTED certainty.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 10: MAY_HAVE_STARTED no blind replay.",
+      "tests": [
+        "ORC-005",
+        "ORC-006"
+      ]
+    },
+    {
+      "id": "EXC-075",
+      "name": "PlanDependencyCycleError",
+      "trigger": "Plan step dependency graph contains circular dependencies.",
+      "disposition": "REJECTED",
+      "rationale": "DAG dependency validation.",
+      "tests": [
+        "ORC-007"
+      ]
+    },
+    {
+      "id": "EXC-076",
+      "name": "PlanStepExecutionError",
+      "trigger": "Plan step execution permanently failed after exhausting retry attempts.",
+      "disposition": "TERMINATED",
+      "rationale": "Step failure propagation.",
+      "tests": [
+        "ORC-008"
+      ]
+    },
+    {
+      "id": "EXC-077",
+      "name": "PlanStateTransitionError",
+      "trigger": "Illegal plan or step state machine transition attempted.",
+      "disposition": "REJECTED",
+      "rationale": "State machine enforcement.",
+      "tests": [
+        "ORC-002"
+      ]
+    },
+    {
+      "id": "EXC-078",
+      "name": "A2AAgentNotFoundError",
+      "trigger": "Specified remote agent ID was not found in registered Agent Cards.",
+      "disposition": "REJECTED",
+      "rationale": "Missing remote agent destination.",
+      "tests": [
+        "A2A-009"
+      ]
+    },
+    {
+      "id": "EXC-079",
+      "name": "A2AIdentityLeakForbiddenError",
+      "trigger": "Attempted to use unmapped remote A2A identity as native PeerHub identity.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 5: A2A identities never become PeerHub identities implicitly.",
+      "tests": [
+        "A2A-001"
+      ]
+    },
+    {
+      "id": "EXC-080",
+      "name": "A2AExecutionTimeoutError",
+      "trigger": "Remote A2A task execution exceeded polling deadline.",
+      "disposition": "TERMINATED",
+      "rationale": "Remote task timeout handling.",
+      "tests": [
+        "A2A-007"
+      ]
+    },
+    {
+      "id": "EXC-081",
+      "name": "A2AStateTransitionError",
+      "trigger": "Illegal state transition attempted on A2A task lifecycle.",
+      "disposition": "REJECTED",
+      "rationale": "A2A task state machine enforcement.",
+      "tests": [
+        "A2A-008"
+      ]
+    },
+    {
+      "id": "EXC-082",
+      "name": "A2ACardValidationError",
+      "trigger": "Agent Card missing required endpoint or declared capabilities.",
+      "disposition": "REJECTED",
+      "rationale": "Agent Card structure validation.",
+      "tests": [
+        "A2A-010"
+      ]
+    },
+    {
+      "id": "EXC-083",
+      "name": "GeneralRemoteShellForbiddenError",
+      "trigger": "Attempted to execute arbitrary shell or unconstrained remote command.",
+      "disposition": "REJECTED",
+      "rationale": "Invariant 12: Remote runtime capability-bound, no general remote shell.",
+      "tests": [
+        "RUN-001"
+      ]
+    },
+    {
+      "id": "EXC-084",
+      "name": "RuntimeCapabilityNotFoundError",
+      "trigger": "Requested capability is not registered on runtime port.",
+      "disposition": "REJECTED",
+      "rationale": "Missing capability routing on runtime port.",
+      "tests": [
+        "RUN-002"
+      ]
+    },
+    {
+      "id": "EXC-085",
+      "name": "RuntimeJobNotFoundError",
+      "trigger": "Job ID was not found in runtime adapter registry.",
+      "disposition": "REJECTED",
+      "rationale": "Unknown job lookup.",
+      "tests": [
+        "RUN-003"
+      ]
+    },
+    {
+      "id": "EXC-086",
+      "name": "RuntimeJobNotReadyError",
+      "trigger": "Attempted to collect output from a job that has not completed.",
+      "disposition": "REJECTED",
+      "rationale": "Premature artifact collection.",
+      "tests": [
+        "RUN-007"
+      ]
+    },
+    {
+      "id": "EXC-087",
+      "name": "RuntimeJobFailedError",
+      "trigger": "Attempted to collect output from a job that ended in failure or cancellation.",
+      "disposition": "TERMINATED",
+      "rationale": "Failed job collection error.",
+      "tests": [
+        "RUN-008"
+      ]
+    },
+    {
+      "id": "EXC-088",
+      "name": "A2AExecutionUncertainError",
+      "trigger": "A task submission or its outcome cannot be established (including a journaled submitting record without evidence); HTTP reconciliation has no candidate remote id, lacks matching history messageId, or receives TASK_NOT_FOUND.",
+      "disposition": "REJECTED",
+      "rationale": "Uncertain is never replayed or treated as absent.",
+      "tests": [
+        "A2A-013"
+      ]
+    },
+    {
+      "id": "EXC-089",
+      "name": "A2ATaskUnknownToRemoteError",
+      "trigger": "The remote reports the task unknown.",
+      "disposition": "HANDLED",
+      "rationale": "The id is released only when the transport proves absence; otherwise it stays uncertain until abandon_task.",
+      "tests": [
+        "A2A-013"
+      ]
+    },
+    {
+      "id": "EXC-090",
+      "name": "A2ATransportUnavailableError",
+      "trigger": "No transport is configured, the endpoint is rejected (scheme, redirect), the remote answers an HTTP error, the total deadline expires, or the transport cannot reconcile or cancel.",
+      "disposition": "REJECTED",
+      "rationale": "The task stays uncertain. Malformed envelopes, identity mismatches, oversize responses, unmapped states and direct Message answers raise A2AStateTransitionError in the HTTP transport; dispatch wraps submission failures as A2AExecutionUncertainError.",
+      "tests": [
+        "A2A-013"
+      ]
+    },
+    {
+      "id": "EXC-091",
+      "name": "A2AClaimLostError",
+      "trigger": "Another adapter holds the submission claim token for the task id.",
+      "disposition": "REJECTED",
+      "rationale": "Two adapters over one journal cannot both send.",
+      "tests": [
+        "A2A-013"
+      ]
+    },
+    {
+      "id": "EXC-092",
+      "name": "CostBoundExceededError",
+      "trigger": "Journal-summed attempt cost is strictly greater than cost_budget after an attempt (equality stops only a later attempt).",
+      "disposition": "REJECTED",
+      "rationale": "A missing or non-finite cost under a budget raises PlanStepExecutionError (unreported is unknown, never zero); MAY_HAVE_STARTED results are exempt from the missing-cost check only (a non-finite reported cost still raises) and need reconcile or an idempotent retry.",
+      "tests": [
+        "ORC-013"
+      ]
+    },
+    {
+      "id": "EXC-093",
+      "name": "UnsupportedExecutionBoundError",
+      "trigger": "A bound the runner cannot enforce (for example a hard deadline) is requested.",
+      "disposition": "REJECTED",
+      "rationale": "Strict mode requires a runner that declares hard_cancel.",
+      "tests": [
+        "RUN-013"
+      ]
+    },
+    {
+      "id": "EXC-094",
+      "name": "RuntimeCancellationError",
+      "trigger": "A cancel could not confirm that the process tree is dead.",
+      "disposition": "REJECTED",
+      "rationale": "The job stays RUNNING and is never reported CANCELLED.",
+      "tests": [
+        "RUN-013"
+      ]
+    }
+  ]
+}

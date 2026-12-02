@@ -1,0 +1,8 @@
+{
+  "include": ["peerhub"],
+  "exclude": ["tests", "tools"],
+  "typeCheckingMode": "strict",
+  "reportMissingTypeStubs": false,
+  "pythonPlatform": "Windows",
+  "pythonVersion": "3.14"
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "./model-profiles.schema.json",
+  "schema_version": 2,
+  "sources": {
+    "cx": {
+      "command": "codex debug models",
+      "parse": "Output is JSON possibly followed by extra data: decode only the first object (json.JSONDecoder().raw_decode). Use models[] with visibility != 'hide'; order by priority ascending; supported_reasoning_levels lists valid efforts."
+    },
+    "ag": {
+      "command": "agy.exe models",
+      "parse": "Read '<slug><TAB><label>' rows from stdout or stderr and ignore the header and fetch message. A catalog with no model rows is UNKNOWN. Select the exact catalog slug, including its effort suffix when present."
+    },
+    "cc": {
+      "command": null,
+      "parse": "No model-list command. 'claude --help' only shows aliases (fable, opus, sonnet). Use the newest full model ids known to the assistant/vendor docs and confirm each with one minimal live ping."
+    }
+  },
+  "tier_rules": [
+    "standard = cheap and fast triage with evidence for the recommended setting.",
+    "effort = routine implementation, review or analysis when the profile card supports that work.",
+    "deepthink = hard review and analysis. Keep same-peer alias targets and effort overrides in the approved decision.",
+    "Choose seats from distinct model families where the checklist requires diversity.",
+    "Mark one opt-in profile per CLI family with top_tier = true. Use at most one seat when the usual tier falls short. Record effort rationale and exact binding probe status.",
+    "max/ultra efforts are explicit per-call overrides, never a default tier.",
+    "Never pick models with visibility 'hide'. Keep an effort only if the model lists it as supported.",
+    "Each packaged profile has a card with dated evidence and an effort rationale or an unmeasured marker. A pool the provider can disable needs a named fallback when another same-peer seat can take the work."
+  ],
+  "update_targets": [
+    "peerhub/config_data/model-defaults.toml",
+    "docs/adapters/ag.md",
+    "docs/adapters/cc.md",
+    "docs/adapters/cx.md",
+    "docs/adapters/peer-cli-reference.md",
+    "docs/model-profiles/README.md",
+    "docs/model-profiles/probe-evidence.json",
+    "docs/batch.md",
+    "CHANGELOG.md"
+  ],
+  "instructions": [
+    "1. After the owner upgrades a CLI, inspect the installed version and the affected catalog sources. Report unavailable catalogs as UNKNOWN.",
+    "2. Write a local proposal and run python -m tools.profile_refresh plan. Review the effective diff, precedence and quota spend with the owner.",
+    "3. With quota approval, run tools.profile_refresh verify and inspect all findings, including PARTIAL. Apply the verified plan, check the readback in the intended workspace, and retain the plan for rollback.",
+    "4. Batch owner-approved packaged changes. Update model-defaults.toml, record named probes with python -m tools.model_ping and regenerate the tables with python -m tools.render_model_profiles.",
+    "5. Run the profile checklist and renderer --check. Record the changes and pending probes under Unreleased in CHANGELOG.md."
+  ]
+}

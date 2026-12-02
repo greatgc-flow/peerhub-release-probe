@@ -1,0 +1,2418 @@
+{
+  "version": "3.0.0",
+  "generated_at": "2026-10-06T00:00:00Z",
+  "catalog_hash": "m3-test-catalog-freeze-r1",
+  "tests": [
+    {
+      "id": "SRC-001",
+      "tier": "architecture",
+      "title": "Invariant 2: SearchIndex initialization creates FTS5 tables and operates as derived projection",
+      "requirements": [
+        "REQ-SRC-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "invariant"
+      ],
+      "setup": "Temporary database path.",
+      "action": "Initialize SearchIndex instance.",
+      "oracle": "SQLite FTS5 virtual tables and metadata tables are created cleanly.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "fts",
+        "invariant"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-002",
+      "tier": "provenance",
+      "title": "Search result strictly includes mandatory source provenance fields (source_ref, watermark)",
+      "requirements": [
+        "REQ-SRC-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "provenance",
+        "schema"
+      ],
+      "setup": "SearchIndex with indexed records and artifacts.",
+      "action": "Execute search query.",
+      "oracle": "Every returned SearchResult has valid source_ref, doc_type, score, and source_watermark.",
+      "failure_injection": "missing provenance fields",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "provenance",
+        "validation",
+        "schema"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-003",
+      "tier": "search",
+      "title": "Exact and prefix keyword queries match records accurately",
+      "requirements": [
+        "REQ-SRC-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "search",
+        "exact"
+      ],
+      "setup": "Records with specific keywords ('database-migration', 'v2-release').",
+      "action": "Search with exact and prefix terms.",
+      "oracle": "Relevant records returned with rank scores reflecting match quality.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "search",
+        "retrieval"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-004",
+      "tier": "rebuild",
+      "title": "Full index rebuild from authoritative CoreStore completely reconstructs search index",
+      "requirements": [
+        "REQ-SRC-001",
+        "REQ-SRC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "rebuild",
+        "invariant"
+      ],
+      "setup": "Populated CoreStore, wiped or empty search.db.",
+      "action": "Execute rebuild_from_sources(core_store).",
+      "oracle": "All stream records are re-indexed; search results match pre-wipe index exactly.",
+      "failure_injection": "wiped index",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "rebuild",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-005",
+      "tier": "search",
+      "title": "Artifact metadata and content snippets are searchable via FTS5",
+      "requirements": [
+        "REQ-SRC-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "artifacts",
+        "fts"
+      ],
+      "setup": "Indexed artifacts with JSON metadata and snippets.",
+      "action": "Search for terms present in artifact description or snippet.",
+      "oracle": "Artifact doc_type results returned with source_ref pointing to artifact:digest.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "artifacts",
+        "indexing",
+        "fts"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-006",
+      "tier": "search",
+      "title": "Skill catalog items and tags are searchable via FTS5",
+      "requirements": [
+        "REQ-SRC-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "skills",
+        "fts"
+      ],
+      "setup": "Indexed skills with names, descriptions, and tags.",
+      "action": "Search for skill tags or functionality descriptions.",
+      "oracle": "Skill doc_type results returned with high relevance score.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "skills",
+        "indexing"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-007",
+      "tier": "search",
+      "title": "Filtering by doc_type ('record', 'artifact', 'skill') restricts results cleanly",
+      "requirements": [
+        "REQ-SRC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "filtering"
+      ],
+      "setup": "Mixed documents (records, artifacts, skills) containing common keyword 'architecture'.",
+      "action": "Execute search filtered by doc_type='skill'.",
+      "oracle": "Only skill documents are returned in results.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "filtering",
+        "precision"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-008",
+      "tier": "rebuild",
+      "title": "Rebuild without valid authoritative store raises SearchIndexRebuildOrderError",
+      "requirements": [
+        "REQ-SRC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "order"
+      ],
+      "setup": "None or uninitialized core_store.",
+      "action": "Attempt to call rebuild_from_sources with None or invalid store.",
+      "oracle": "Raises SearchIndexRebuildOrderError; Invariant 2 preserved.",
+      "failure_injection": "missing authoritative core",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-009",
+      "tier": "fault",
+      "title": "Malformed query syntax (special characters, unclosed quotes) handled safely without crash",
+      "requirements": [
+        "REQ-SRC-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "syntax"
+      ],
+      "setup": "Operational SearchIndex.",
+      "action": "Search with syntax error queries (e.g., '\"unclosed quote', 'AND OR NOT ***').",
+      "oracle": "Handled gracefully by query sanitizer; does not crash database connection.",
+      "failure_injection": "malformed syntax",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "resilience"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-010",
+      "tier": "fault",
+      "title": "Corrupted search database triggers SearchIndexCorruptedError and clean recovery on clear()",
+      "requirements": [
+        "REQ-SRC-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "corruption"
+      ],
+      "setup": "Corrupted SQLite file (arbitrary byte overwrites).",
+      "action": "SearchIndex detects corruption on verify, raises SearchIndexCorruptedError, recovers on clear/rebuild.",
+      "oracle": "Corruption flagged; index reset restores normal operation.",
+      "failure_injection": "bit flip",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "integrity",
+        "recovery"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-011",
+      "tier": "lifecycle",
+      "title": "Clean lifecycle: closing and disabling search index leaves CoreStore and M2 untouched",
+      "requirements": [
+        "REQ-SRC-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "independence"
+      ],
+      "setup": "SearchIndex alongside active CoreStore.",
+      "action": "Close search index and append records to CoreStore.",
+      "oracle": "CoreStore functions with 100% fidelity independently of SearchIndex lifecycle.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "isolation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: search index runs on standard library sqlite3 FTS5 (REL-009)",
+      "requirements": [
+        "REQ-SRC-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m3.search.",
+      "oracle": "Uses only standard library modules and internal public ports.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging",
+        "dependencies"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-001",
+      "tier": "architecture",
+      "title": "Invariant 3: Memory operations are derived and never rewrite or mutate source records",
+      "requirements": [
+        "REQ-MEM-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "invariant"
+      ],
+      "setup": "CoreStore with existing immutable records.",
+      "action": "Propose, accept, and supersede memory items.",
+      "oracle": "Original records in CoreStore remain 100% byte-for-byte unchanged; direct rewrite raises MemorySourceRewriteForbiddenError.",
+      "failure_injection": "rewrite attempt",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "immutability",
+        "invariant"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-002",
+      "tier": "provenance",
+      "title": "Memory items maintain mandatory source_ref linking to originating stream position or artifact",
+      "requirements": [
+        "REQ-MEM-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "provenance"
+      ],
+      "setup": "Proposed memory item from stream event.",
+      "action": "Inspect memory item attributes.",
+      "oracle": "source_ref precisely references originating stream_id and position or artifact digest.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "provenance",
+        "traceability"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-003",
+      "tier": "lifecycle",
+      "title": "Memory lifecycle: proposal, acceptance, and rejection follow CANDIDATE state machine",
+      "requirements": [
+        "REQ-MEM-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle"
+      ],
+      "setup": "Memory item in CANDIDATE state.",
+      "action": "Accept one candidate, reject another.",
+      "oracle": "First transitions to ACCEPTED; second transitions to REJECTED; unknown ID raises MemoryNotFoundError.",
+      "failure_injection": "missing id",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "state_machine"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-004",
+      "tier": "lifecycle",
+      "title": "Illegal state transitions on memory items raise MemoryStateTransitionError",
+      "requirements": [
+        "REQ-MEM-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault",
+        "state_machine"
+      ],
+      "setup": "Memory item in REJECTED or CANDIDATE state.",
+      "action": "Attempt illegal transitions (e.g. REJECTED -> ACCEPTED, CANDIDATE -> SUPERSEDED).",
+      "oracle": "Raises MemoryStateTransitionError.",
+      "failure_injection": "illegal transition",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-005",
+      "tier": "context_pack",
+      "title": "Invariant 4: Context Pack is strictly bounded by max_tokens budget with deterministic trimming",
+      "requirements": [
+        "REQ-MEM-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "context_pack",
+        "invariant"
+      ],
+      "setup": "Multiple ACCEPTED memory items totalling 500 tokens.",
+      "action": "Build context pack with budget of 200 tokens.",
+      "oracle": "Resulting ContextPack has total_tokens <= 200; zero budget overflow.",
+      "failure_injection": "over-budget items",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "context_pack",
+        "budget",
+        "bounded"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-006",
+      "tier": "context_pack",
+      "title": "Zero or impossible budget raises ContextPackBudgetExceededError",
+      "requirements": [
+        "REQ-MEM-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "context_pack",
+        "fault"
+      ],
+      "setup": "Active memories.",
+      "action": "Request context pack with max_tokens <= 0.",
+      "oracle": "Raises ContextPackBudgetExceededError.",
+      "failure_injection": "negative budget",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "context_pack",
+        "fault"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-007",
+      "tier": "supersession",
+      "title": "Memory supersession links old memory to new and excludes old from active packs",
+      "requirements": [
+        "REQ-MEM-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "supersession"
+      ],
+      "setup": "ACCEPTED memory item A.",
+      "action": "Accept memory item B and supersede A with B.",
+      "oracle": "Item A state is SUPERSEDED with superseded_by='B'; only item B appears in active context pack.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "supersession",
+        "selection",
+        "exclusion"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-008",
+      "tier": "revocation",
+      "title": "Memory revocation transitions ACCEPTED memory to REVOKED and removes from active queries",
+      "requirements": [
+        "REQ-MEM-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "revocation"
+      ],
+      "setup": "ACCEPTED memory item.",
+      "action": "Revoke memory item with explanation.",
+      "oracle": "Item state becomes REVOKED; querying active memories excludes it.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "revocation",
+        "lifecycle"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-009",
+      "tier": "rebuild",
+      "title": "Replaying memory proposal events from stream records fully reconstructs memory store",
+      "requirements": [
+        "REQ-MEM-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "rebuild"
+      ],
+      "setup": "Populated CoreStore with memory event records; wiped memory store.",
+      "action": "Execute rebuild_from_records(core_store).",
+      "oracle": "All memory items and their accepted/superseded states are reconstructed 100%.",
+      "failure_injection": "wiped memory db",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "rebuild",
+        "determinism",
+        "replay"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-010",
+      "tier": "query",
+      "title": "Query active memories filters by key_prefix and memory_type correctly",
+      "requirements": [
+        "REQ-MEM-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "query"
+      ],
+      "setup": "Mix of episodic and semantic memories under various key prefixes.",
+      "action": "Query with key_prefix='user.pref' and memory_type='semantic'.",
+      "oracle": "Returns exact matching subset in ACCEPTED state.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "query",
+        "filtering"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-011",
+      "tier": "lifecycle",
+      "title": "Disabling memory module leaves CoreStore and M2 operational with zero disruption",
+      "requirements": [
+        "REQ-MEM-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "independence"
+      ],
+      "setup": "MemoryStore instance alongside CoreStore.",
+      "action": "Close MemoryStore and continue CoreStore transactions.",
+      "oracle": "CoreStore records and streams function completely independently.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "isolation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: memory module runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-MEM-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal Python runtime.",
+      "action": "Import peerhub.m3.memory.",
+      "oracle": "Uses only standard library modules and internal public ports.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-001",
+      "tier": "architecture",
+      "title": "Invariant 7: Routing selects candidate peer without executing work or invoking external side effects",
+      "requirements": [
+        "REQ-RTG-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "invariant"
+      ],
+      "setup": "Router instance with work request and candidate peers.",
+      "action": "Execute router.route(request, candidates).",
+      "oracle": "Returns RouteDecision with selected peer; zero task dispatch or side-effect execution triggered.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "select_only",
+        "invariant"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-002",
+      "tier": "architecture",
+      "title": "Attempting execution from Router raises RoutingExecutionAttemptForbiddenError",
+      "requirements": [
+        "REQ-RTG-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "invariant"
+      ],
+      "setup": "Router instance.",
+      "action": "Attempt to call execute_decision or bypass selector.",
+      "oracle": "Raises RoutingExecutionAttemptForbiddenError.",
+      "failure_injection": "direct execution attempt",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "isolation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-003",
+      "tier": "determinism",
+      "title": "Deterministic decision replay produces identical candidate ranking and decision digest",
+      "requirements": [
+        "REQ-RTG-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "determinism",
+        "replay"
+      ],
+      "setup": "Identical RouteRequest, CandidatePeers, and RoutePolicy.",
+      "action": "Invoke router.route() twice.",
+      "oracle": "Both invocations produce identical selected_peer_id, candidate scores, and decision_digest.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "determinism",
+        "reproducibility",
+        "replay"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-004",
+      "tier": "policy",
+      "title": "RoutePolicy revision change alters decision digest and reflects new weights deterministically",
+      "requirements": [
+        "REQ-RTG-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "policy"
+      ],
+      "setup": "Candidate set with differing latency vs eval_score profiles.",
+      "action": "Evaluate under Policy v1 (latency-focused) and Policy v2 (eval-focused).",
+      "oracle": "Decisions differ according to policy weights; policy_revision is recorded in decision.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "policy",
+        "weights"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-005",
+      "tier": "security",
+      "title": "Invariant 8: UNKNOWN health evidence causes disqualification in default fail-safe policy",
+      "requirements": [
+        "REQ-RTG-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "invariant"
+      ],
+      "setup": "Candidate peer with health_status='UNKNOWN'.",
+      "action": "Execute route under fail-safe policy (unknown_evidence_mode='REJECT').",
+      "oracle": "Candidate is disqualified with rejection_reason='UNKNOWN_HEALTH_REJECTED'.",
+      "failure_injection": "unknown health",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "safety",
+        "invariant",
+        "unknown_evidence"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-006",
+      "tier": "security",
+      "title": "Invariant 8: UNKNOWN quota evidence is never treated as unlimited quota",
+      "requirements": [
+        "REQ-RTG-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "security",
+        "invariant"
+      ],
+      "setup": "Candidate with quota_remaining=None (UNKNOWN quota).",
+      "action": "Evaluate candidate against quota requirement.",
+      "oracle": "Candidate receives zero quota bonus and is disqualified if quota evidence required.",
+      "failure_injection": "unknown quota",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "security",
+        "quota",
+        "invariant",
+        "unknown_evidence"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-007",
+      "tier": "evaluation",
+      "title": "Candidate breakdown includes capability matching, score calculation, and rank order",
+      "requirements": [
+        "REQ-RTG-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "evaluation"
+      ],
+      "setup": "3 candidate peers with varying capability coverage.",
+      "action": "Inspect evaluations array on RouteDecision.",
+      "oracle": "Evaluations contain rank 1, 2, 3 ordered by composite_score, with missing capabilities flagged.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "evaluation",
+        "ranking",
+        "transparency"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-008",
+      "tier": "evaluation",
+      "title": "Tie-break ordering is deterministic based on lexicographical peer_id",
+      "requirements": [
+        "REQ-RTG-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "evaluation",
+        "determinism"
+      ],
+      "setup": "Two candidates with identical scores and capabilities ('peer:beta', 'peer:alpha').",
+      "action": "Execute route.",
+      "oracle": "'peer:alpha' selected first deterministically via tie-break.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "determinism",
+        "tie_break"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-009",
+      "tier": "fault",
+      "title": "No eligible candidate raises NoEligibleRouteCandidateError",
+      "requirements": [
+        "REQ-RTG-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "Candidates missing required capabilities or UNHEALTHY.",
+      "action": "Execute router.route().",
+      "oracle": "Raises NoEligibleRouteCandidateError with detailed rejection breakdown.",
+      "failure_injection": "empty eligible set",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "error_handling"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-010",
+      "tier": "fault",
+      "title": "Empty candidates list raises NoEligibleRouteCandidateError cleanly",
+      "requirements": [
+        "REQ-RTG-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "fault"
+      ],
+      "setup": "candidates=[].",
+      "action": "Execute router.route(request, []).",
+      "oracle": "Raises NoEligibleRouteCandidateError without unhandled exception.",
+      "failure_injection": "empty list",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "fault",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-011",
+      "tier": "lifecycle",
+      "title": "Router operates as stateless pure functional selector without storage coupling",
+      "requirements": [
+        "REQ-RTG-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "lifecycle",
+        "independence"
+      ],
+      "setup": "Router instance without persistent storage handle.",
+      "action": "Perform multiple routing calculations.",
+      "oracle": "Operates statelessly; does not require or mutate database tables.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "lifecycle",
+        "stateless"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RTG-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: routing engine runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-RTG-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m3.routing.",
+      "oracle": "Module uses only standard library packages.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging",
+        "dependencies"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-001",
+      "tier": "approval",
+      "title": "ApprovalRequest lifecycle happy path: REQUESTED -> APPROVED -> CONSUMED",
+      "requirements": [
+        "REQ-APP-001",
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "lifecycle"
+      ],
+      "setup": "ApprovalEngine with temp database.",
+      "action": "Request approval, approve, and consume with exact payload.",
+      "oracle": "State transitions correctly to CONSUMED with consumed_at recorded.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "state_machine",
+        "lifecycle"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-002",
+      "tier": "approval",
+      "title": "ApprovalNotFound raised when non-existent approval ID is referenced",
+      "requirements": [
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "lookup"
+      ],
+      "setup": "Empty ApprovalEngine.",
+      "action": "Attempt to approve or consume unknown approval ID.",
+      "oracle": "ApprovalNotFoundError raised.",
+      "failure_injection": "non-existent ID",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "error_handling"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "APP-003",
+      "tier": "approval",
+      "title": "Approval rejection transitions state to REJECTED with reason",
+      "requirements": [
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "rejection"
+      ],
+      "setup": "ApprovalEngine with pending request.",
+      "action": "Reject approval with explicit reason.",
+      "oracle": "State is REJECTED; approver and reason stored; subsequent consumption forbidden.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "rejection"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-004",
+      "tier": "approval",
+      "title": "Expired approval token cannot be approved or consumed",
+      "requirements": [
+        "REQ-APP-003",
+        "REQ-APP-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "ttl"
+      ],
+      "setup": "ApprovalEngine with expired request (ttl_seconds=-1 or simulated expired time).",
+      "action": "Attempt approve or consume on expired token.",
+      "oracle": "ApprovalExpiredError raised; status transitions to EXPIRED.",
+      "failure_injection": "expired token",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "ttl",
+        "expiration",
+        "timeout"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "APP-005",
+      "tier": "invariant",
+      "title": "Invariant 11: Approval tokens are strictly single-use (double consumption rejected)",
+      "requirements": [
+        "REQ-APP-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "approval",
+        "single_use"
+      ],
+      "setup": "ApprovalEngine with CONSUMED request.",
+      "action": "Attempt to consume the same approval token a second time.",
+      "oracle": "ApprovalAlreadyConsumedError raised; second attempt rejected.",
+      "failure_injection": "replay attack",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "single_use"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "APP-006",
+      "tier": "invariant",
+      "title": "Invariant 11: Exact-effect binding (digest mismatch rejected)",
+      "requirements": [
+        "REQ-APP-001",
+        "REQ-APP-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "approval",
+        "digest"
+      ],
+      "setup": "ApprovalEngine with approved request for payload A.",
+      "action": "Attempt to consume approval token using modified payload B.",
+      "oracle": "ApprovalEffectMismatchError raised; approval remains APPROVED and unconsumed.",
+      "failure_injection": "payload tampering",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "security",
+        "digest",
+        "tamper",
+        "verification"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "APP-007",
+      "tier": "approval",
+      "title": "Effect digest calculation is deterministic across arbitrary key orderings",
+      "requirements": [
+        "REQ-APP-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "digest",
+        "determinism"
+      ],
+      "setup": "Two dictionaries with identical keys/values in different insertion order.",
+      "action": "compute_effect_digest on both dictionaries.",
+      "oracle": "Both return the exact same SHA-256 digest hex string.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "determinism"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-008",
+      "tier": "approval",
+      "title": "Consuming unapproved (REQUESTED) request raises ApprovalStateTransitionError",
+      "requirements": [
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "state_machine"
+      ],
+      "setup": "ApprovalEngine with REQUESTED token.",
+      "action": "Attempt consume before approval.",
+      "oracle": "ApprovalStateTransitionError raised.",
+      "failure_injection": "premature consumption",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "state_machine"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "APP-009",
+      "tier": "approval",
+      "title": "Database persistence restores approval requests across engine restarts",
+      "requirements": [
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "persistence"
+      ],
+      "setup": "ApprovalEngine on disk db_path with created request.",
+      "action": "Close engine and re-open new ApprovalEngine on same db_path.",
+      "oracle": "Existing approval request state and payload retrieved intact.",
+      "failure_injection": "engine restart",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "persistence"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-010",
+      "tier": "approval",
+      "title": "Approving already REJECTED or CONSUMED request raises ApprovalStateTransitionError",
+      "requirements": [
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "state_machine"
+      ],
+      "setup": "ApprovalEngine with REJECTED and CONSUMED tokens.",
+      "action": "Attempt to approve REJECTED or CONSUMED tokens.",
+      "oracle": "ApprovalStateTransitionError raised for each invalid transition.",
+      "failure_injection": "invalid transition",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "state_machine"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "APP-011",
+      "tier": "approval",
+      "title": "List and filter approval requests by state and requester",
+      "requirements": [
+        "REQ-APP-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "approval",
+        "query"
+      ],
+      "setup": "ApprovalEngine with multiple requests in various states.",
+      "action": "List approvals with state and requested_by filters.",
+      "oracle": "Only matching approval requests are returned.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "approval",
+        "query"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: approval engine runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-APP-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m3.approval.",
+      "oracle": "Module uses only standard library packages (sqlite3, json, hashlib, etc.).",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging",
+        "dependencies"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-001",
+      "tier": "orchestration",
+      "title": "PlanExecutor sequential and parallel step execution completes plan successfully",
+      "requirements": [
+        "REQ-ORC-001",
+        "REQ-ORC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "lifecycle"
+      ],
+      "setup": "Valid Plan with sequential and parallel dependencies.",
+      "action": "execute_plan with deterministic mock step runner.",
+      "oracle": "All steps executed in valid order; plan status is COMPLETED.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "dag",
+        "lifecycle"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-002",
+      "tier": "orchestration",
+      "title": "Plan state machine enforces valid transitions (PENDING -> RUNNING -> COMPLETED)",
+      "requirements": [
+        "REQ-ORC-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "state_machine"
+      ],
+      "setup": "Plan in COMPLETED state.",
+      "action": "Attempt illegal re-run or invalid transition.",
+      "oracle": "PlanStateTransitionError raised.",
+      "failure_injection": "illegal transition",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "state_machine"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-003",
+      "tier": "invariant",
+      "title": "Invariant 9: Orchestration bounds - max_steps limit terminates execution",
+      "requirements": [
+        "REQ-ORC-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "orchestration",
+        "bounds"
+      ],
+      "setup": "Plan configured with max_steps=2 and 5 steps.",
+      "action": "Execute plan.",
+      "oracle": "PlanBoundExceededError raised or plan status is BOUNDS_EXCEEDED; execution terminates at step 2.",
+      "failure_injection": "step bound overflow",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "bounds",
+        "safety"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-004",
+      "tier": "invariant",
+      "title": "Invariant 9: Orchestration bounds - timeout terminates execution",
+      "requirements": [
+        "REQ-ORC-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "orchestration",
+        "timeout"
+      ],
+      "setup": "Plan configured with timeout_seconds=0.1 and slow step runner.",
+      "action": "Execute plan.",
+      "oracle": "PlanBoundExceededError raised and plan marked BOUNDS_EXCEEDED.",
+      "failure_injection": "timeout",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "timeout"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-005",
+      "tier": "invariant",
+      "title": "Invariant 10: MAY_HAVE_STARTED results forbid blind retry on non-idempotent steps",
+      "requirements": [
+        "REQ-ORC-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "orchestration",
+        "retry",
+        "certainty"
+      ],
+      "setup": "Step with idempotent=False returning MAY_HAVE_STARTED status.",
+      "action": "Execute plan with retry policy enabled.",
+      "oracle": "AmbiguousExecutionReplayForbiddenError raised; blind retry refused.",
+      "failure_injection": "ambiguous crash",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "certainty"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-006",
+      "tier": "invariant",
+      "title": "Invariant 10: Idempotent steps with MAY_HAVE_STARTED can be boundedly retried",
+      "requirements": [
+        "REQ-ORC-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "orchestration",
+        "retry"
+      ],
+      "setup": "Step with idempotent=True returning MAY_HAVE_STARTED on attempt 1, COMPLETED on attempt 2.",
+      "action": "Execute plan.",
+      "oracle": "Retry succeeds boundedly within max_attempts; plan completes.",
+      "failure_injection": "first attempt ambiguous crash",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "retry"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-007",
+      "tier": "orchestration",
+      "title": "Circular dependency in step DAG detected and rejected",
+      "requirements": [
+        "REQ-ORC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "dag",
+        "validation"
+      ],
+      "setup": "Plan with step A -> step B -> step A cycle.",
+      "action": "Validate or execute plan.",
+      "oracle": "PlanDependencyCycleError raised before execution begins.",
+      "failure_injection": "cycle injection",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-008",
+      "tier": "orchestration",
+      "title": "Failed step without retry terminates plan execution and skips dependent steps",
+      "requirements": [
+        "REQ-ORC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "failure_handling"
+      ],
+      "setup": "Plan with step 1 failing permanently and step 2 depending on step 1.",
+      "action": "Execute plan.",
+      "oracle": "Plan execution finishes with status FAILED; step 2 is never executed.",
+      "failure_injection": "step 1 permanent failure",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "failure_handling"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-009",
+      "tier": "orchestration",
+      "title": "Crash recovery: resume_plan skips already COMPLETED steps and executes remaining",
+      "requirements": [
+        "REQ-ORC-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "recovery"
+      ],
+      "setup": "Plan with steps 1, 2, 3; recorded evidence has step 1 COMPLETED.",
+      "action": "resume_plan with recorded results.",
+      "oracle": "Step 1 is not re-executed; steps 2 and 3 execute cleanly to COMPLETED.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "recovery"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-010",
+      "tier": "orchestration",
+      "title": "Crash recovery refuses to resume plan if recorded result has ambiguous MAY_HAVE_STARTED on non-idempotent step",
+      "requirements": [
+        "REQ-ORC-003",
+        "REQ-ORC-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "recovery",
+        "certainty"
+      ],
+      "setup": "Plan with non-idempotent step having recorded status MAY_HAVE_STARTED.",
+      "action": "Attempt resume_plan.",
+      "oracle": "AmbiguousExecutionReplayForbiddenError raised; manual intervention required.",
+      "failure_injection": "crash during non-idempotent execution",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "safety"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-011",
+      "tier": "orchestration",
+      "title": "Plan serializes and deserializes accurately for Artifact preservation",
+      "requirements": [
+        "REQ-ORC-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "serialization"
+      ],
+      "setup": "Complex Plan with steps, dependencies, and bounds.",
+      "action": "Serialize to dict/JSON and deserialize back.",
+      "oracle": "Restored Plan matches original structure and fields exactly.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "orchestration",
+        "serialization"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: orchestration runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-ORC-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m3.orchestration.",
+      "oracle": "Module uses only standard library packages.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging",
+        "dependencies"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-001",
+      "tier": "invariant",
+      "title": "Invariant 5: A2A remote identities are quarantined and never become PeerHub identities implicitly",
+      "requirements": [
+        "REQ-A2A-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "a2a",
+        "identity"
+      ],
+      "setup": "A2AAdapter with remote AgentCard.",
+      "action": "Dispatch task and verify remote agent identifier namespace.",
+      "oracle": "Remote identity is isolated; cannot be passed directly as native PeerHub peer ID without explicit mapping.",
+      "failure_injection": "unmapped identity leak",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "identity",
+        "quarantine"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-002",
+      "tier": "a2a",
+      "title": "A2AIdentityLeakForbiddenError raised when unmapped remote identity is used in native context",
+      "requirements": [
+        "REQ-A2A-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "identity",
+        "security"
+      ],
+      "setup": "A2AAdapter instance.",
+      "action": "Attempt to map remote agent ID to native peer without explicit mapping rule.",
+      "oracle": "A2AIdentityLeakForbiddenError raised.",
+      "failure_injection": "implicit mapping attempt",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "security"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-003",
+      "tier": "invariant",
+      "title": "Invariant 6: Agent Card declarations are treated as untrusted claims distinct from measured truth",
+      "requirements": [
+        "REQ-A2A-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "a2a",
+        "trust"
+      ],
+      "setup": "AgentCard claiming 100% availability and capabilities.",
+      "action": "Inspect agent status via A2AAdapter.",
+      "oracle": "Card claims are labeled 'declared'; measured health/success metrics are distinct and separate.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "trust",
+        "card"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-004",
+      "tier": "a2a",
+      "title": "Empirical observation can mark agent as degraded regardless of declared healthy card",
+      "requirements": [
+        "REQ-A2A-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "telemetry"
+      ],
+      "setup": "AgentCard with measured telemetry failures.",
+      "action": "Record empirical failure observations.",
+      "oracle": "Measured status shows degraded/unhealthy while declared card remains unchanged.",
+      "failure_injection": "remote failure",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "telemetry"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-005",
+      "tier": "a2a",
+      "title": "ExternalExecutionRef encapsulates remote protocol state as opaque reference",
+      "requirements": [
+        "REQ-A2A-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "protocol",
+        "encapsulation"
+      ],
+      "setup": "A2A task response with remote system metadata.",
+      "action": "Inspect response external_ref.",
+      "oracle": "Contains remote_system, remote_task_id, remote_run_id, and opaque_state dict without local schema leakage.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "encapsulation",
+        "isolation",
+        "protocol"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-006",
+      "tier": "a2a",
+      "title": "A2A task response converts to PeerHub record evidence cleanly",
+      "requirements": [
+        "REQ-A2A-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "evidence",
+        "record"
+      ],
+      "setup": "Completed A2ATaskResponse.",
+      "action": "Extract evidence record payload.",
+      "oracle": "Payload contains task_id, status, external_ref, and output without modifying remote state.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "record"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-007",
+      "tier": "a2a",
+      "title": "A2A task lifecycle happy path: SUBMITTED -> RUNNING -> COMPLETED",
+      "requirements": [
+        "REQ-A2A-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "lifecycle"
+      ],
+      "setup": "A2AAdapter with mock remote handler.",
+      "action": "Dispatch task, poll until completion.",
+      "oracle": "Status transitions through SUBMITTED, RUNNING, and COMPLETED with output payload.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "lifecycle",
+        "dispatch"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-008",
+      "tier": "a2a",
+      "title": "A2A task cancellation transitions state to CANCELLED and stops execution",
+      "requirements": [
+        "REQ-A2A-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "cancellation"
+      ],
+      "setup": "A2AAdapter with running task.",
+      "action": "Cancel task.",
+      "oracle": "Task status becomes CANCELLED; subsequent polling returns CANCELLED.",
+      "failure_injection": "cancellation request",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "cancellation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-009",
+      "tier": "a2a",
+      "title": "Dispatching to unregistered agent raises A2AAgentNotFoundError",
+      "requirements": [
+        "REQ-A2A-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "validation"
+      ],
+      "setup": "A2AAdapter without registered target agent.",
+      "action": "Dispatch task to unknown agent ID.",
+      "oracle": "A2AAgentNotFoundError raised.",
+      "failure_injection": "unknown agent target",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "validation",
+        "catalog"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-010",
+      "tier": "a2a",
+      "title": "AgentCard validation rejects missing agent_id or empty endpoint_url",
+      "requirements": [
+        "REQ-A2A-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "schema"
+      ],
+      "setup": "Invalid AgentCard payloads.",
+      "action": "Register invalid cards in A2AAdapter.",
+      "oracle": "A2ACardValidationError raised.",
+      "failure_injection": "missing mandatory fields",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "schema"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-011",
+      "tier": "a2a",
+      "title": "AgentCard serialization and deserialization roundtrip",
+      "requirements": [
+        "REQ-A2A-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "serialization"
+      ],
+      "setup": "Complete AgentCard with metadata and declared capabilities.",
+      "action": "Serialize to dict/JSON and deserialize back.",
+      "oracle": "Restored AgentCard exactly matches original.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "a2a",
+        "serialization"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: A2A adapter runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-A2A-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m3.a2a.",
+      "oracle": "Module uses only standard library packages.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging",
+        "dependencies"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-001",
+      "tier": "invariant",
+      "title": "Invariant 12: Remote runtime is capability-bound; unrestricted arbitrary remote shells are forbidden",
+      "requirements": [
+        "REQ-RUN-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "invariant",
+        "runtime_port",
+        "security"
+      ],
+      "setup": "LoopbackRuntimeAdapter instance.",
+      "action": "Attempt to invoke raw arbitrary shell command without capability wrapper.",
+      "oracle": "GeneralRemoteShellForbiddenError raised.",
+      "failure_injection": "unbounded shell invocation",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "invariant",
+        "security",
+        "capability"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-002",
+      "tier": "runtime_port",
+      "title": "Invoking unregistered capability raises RuntimeCapabilityNotFoundError",
+      "requirements": [
+        "REQ-RUN-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "validation"
+      ],
+      "setup": "Empty LoopbackRuntimeAdapter.",
+      "action": "Submit job to unknown capability ID.",
+      "oracle": "RuntimeCapabilityNotFoundError raised.",
+      "failure_injection": "unregistered capability ID",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "validation"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-003",
+      "tier": "runtime_port",
+      "title": "RuntimePort operations: probe, submit, get, and collect lifecycle",
+      "requirements": [
+        "REQ-RUN-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "lifecycle"
+      ],
+      "setup": "LoopbackRuntimeAdapter with registered capability.",
+      "action": "Probe capability, submit job, poll get, and collect output.",
+      "oracle": "Probe reports capability health; submit generates job; get returns COMPLETED; collect returns output.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "lifecycle",
+        "api"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-004",
+      "tier": "runtime_port",
+      "title": "Querying non-existent job ID raises RuntimeJobNotFoundError",
+      "requirements": [
+        "REQ-RUN-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "lookup"
+      ],
+      "setup": "LoopbackRuntimeAdapter instance.",
+      "action": "Call get or collect on unknown job ID.",
+      "oracle": "RuntimeJobNotFoundError raised.",
+      "failure_injection": "unknown job ID",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "error_handling"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-005",
+      "tier": "runtime_port",
+      "title": "Deterministic fake/loopback adapter simulates controlled failure injection",
+      "requirements": [
+        "REQ-RUN-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "failure_injection"
+      ],
+      "setup": "LoopbackRuntimeAdapter configured with simulated failure.",
+      "action": "Submit and get job.",
+      "oracle": "Job status transitions to FAILED with expected error string.",
+      "failure_injection": "injected execution fault",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "failure_injection",
+        "fake",
+        "isolation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-006",
+      "tier": "runtime_port",
+      "title": "Probe operation reports degraded status when simulated failure is active",
+      "requirements": [
+        "REQ-RUN-003"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "probe"
+      ],
+      "setup": "LoopbackRuntimeAdapter with simulated outage.",
+      "action": "Probe capability.",
+      "oracle": "Probe result shows available=False and error details.",
+      "failure_injection": "outage simulation",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "probe"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-007",
+      "tier": "runtime_port",
+      "title": "Collecting incomplete job raises RuntimeJobNotReadyError",
+      "requirements": [
+        "REQ-RUN-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "collect"
+      ],
+      "setup": "LoopbackRuntimeAdapter with job in RUNNING or SUBMITTED state.",
+      "action": "Attempt collect on unfinished job.",
+      "oracle": "RuntimeJobNotReadyError raised.",
+      "failure_injection": "premature collection",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "collect",
+        "error_handling"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-008",
+      "tier": "runtime_port",
+      "title": "Collecting failed job raises RuntimeJobFailedError",
+      "requirements": [
+        "REQ-RUN-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "collect"
+      ],
+      "setup": "LoopbackRuntimeAdapter with FAILED job.",
+      "action": "Attempt collect on failed job.",
+      "oracle": "RuntimeJobFailedError raised containing job failure details.",
+      "failure_injection": "failed job collection",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "collect",
+        "error_handling"
+      ],
+      "case_type": "negative",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-009",
+      "tier": "runtime_port",
+      "title": "Cancel job transitions active job to CANCELLED state and halts execution",
+      "requirements": [
+        "REQ-RUN-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "cancellation"
+      ],
+      "setup": "LoopbackRuntimeAdapter with active job.",
+      "action": "Cancel job.",
+      "oracle": "Job status becomes CANCELLED; subsequent collect raises RuntimeJobFailedError.",
+      "failure_injection": "job cancellation",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "cancellation",
+        "state_machine"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-010",
+      "tier": "runtime_port",
+      "title": "Cancelling already completed job leaves status as COMPLETED",
+      "requirements": [
+        "REQ-RUN-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "cancellation"
+      ],
+      "setup": "LoopbackRuntimeAdapter with COMPLETED job.",
+      "action": "Attempt cancel on completed job.",
+      "oracle": "Status remains COMPLETED without error.",
+      "failure_injection": "late cancellation",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "idempotency"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-011",
+      "tier": "runtime_port",
+      "title": "Capability registration and parameter validation roundtrip",
+      "requirements": [
+        "REQ-RUN-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "schema"
+      ],
+      "setup": "RuntimeCapability with required parameter schema.",
+      "action": "Submit with valid and invalid parameter types.",
+      "oracle": "Valid params succeed; invalid parameter raises ValueError.",
+      "failure_injection": "invalid schema parameter",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port",
+        "validation"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-012",
+      "tier": "architecture",
+      "title": "Zero dev-dependency violation: Runtime Port runs on standard library (REL-009)",
+      "requirements": [
+        "REQ-RUN-006"
+      ],
+      "priority": "P0",
+      "markers": [
+        "architecture",
+        "dependencies"
+      ],
+      "setup": "Minimal runtime environment.",
+      "action": "Import peerhub.m3.runtime_port.",
+      "oracle": "Module uses only standard library packages.",
+      "failure_injection": "none",
+      "evidence": "pytest result",
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "packaging",
+        "dependencies"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-013",
+      "tier": "integration",
+      "title": "Exact metadata predicates",
+      "requirements": [
+        "REQ-SRC-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "search",
+        "metadata"
+      ],
+      "setup": "Index with diverse metadata scalars.",
+      "action": "Search with exact predicates and a limit.",
+      "oracle": "Only type-and-value-exact hits return; limit applies after the filter; malformed predicates raise ValueError.",
+      "failure_injection": "none",
+      "evidence": [
+        "tests/collaboration/test_search_exact_metadata.py::test_exact_predicates_filter_hits",
+        "tests/collaboration/test_search_exact_metadata.py::test_match_is_exact_by_type",
+        "tests/collaboration/test_search_exact_metadata.py::test_limit_applies_after_the_metadata_filter",
+        "tests/collaboration/test_search_exact_metadata.py::test_invalid_metadata_rejected"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "search"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "MEM-013",
+      "tier": "integration",
+      "title": "Quarantine rebuild",
+      "requirements": [
+        "REQ-MEM-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "memory",
+        "recovery"
+      ],
+      "setup": "Core stream with valid and malformed memory events.",
+      "action": "Rebuild strictly, then with quarantine; read through a bound store.",
+      "oracle": "Strict fails closed; quarantine keeps valid memories, lists each skipped event with a reason, atomic per event, policy survives refreshes.",
+      "failure_injection": "injected faults",
+      "evidence": [
+        "tests/collaboration/test_memory_search_recovery.py::test_quarantine_mode_skips_invalid_history_reports_it_and_keeps_valid_memories",
+        "tests/collaboration/test_memory_search_recovery.py::test_quarantine_skip_is_atomic_per_event",
+        "tests/collaboration/test_memory_search_recovery.py::test_a_bound_store_keeps_its_quarantine_policy_across_automatic_refreshes"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "memory"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "A2A-013",
+      "tier": "integration",
+      "title": "Durable journal, reconciliation and the HTTP binding",
+      "requirements": [
+        "REQ-A2A-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "a2a",
+        "journal",
+        "http"
+      ],
+      "setup": "Adapter with a durable journal and an in-process JSON-RPC server.",
+      "action": "Submit, crash, restart, reconcile, abandon, call with hostile responses.",
+      "oracle": "Submissions are journaled first; uncertain stays uncertain; ids are abandoned and burned, never reused; hostile envelopes are rejected.",
+      "failure_injection": "injected faults",
+      "evidence": [
+        "tests/collaboration/test_a2a_durable_http.py::test_http_binding_runs_a_task_through_to_a_mapped_terminal_state",
+        "tests/collaboration/test_a2a_durable_http.py::test_http_not_found_never_releases_the_id_it_can_only_be_abandoned_and_burned",
+        "tests/collaboration/test_a2a_durable_http.py::test_a_crash_after_the_submitting_record_restores_as_uncertain_and_never_blind_replays",
+        "tests/collaboration/test_a2a_durable_http.py::test_two_adapters_over_one_journal_cannot_both_send_the_same_task",
+        "tests/collaboration/test_a2a_durable_http.py::test_terminal_evidence_is_immutable_and_conflicting_evidence_is_not_swallowed",
+        "tests/collaboration/test_a2a_durable_http.py::test_the_timeout_is_a_total_deadline_not_a_per_read_timeout"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "a2a"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-013",
+      "tier": "integration",
+      "title": "Cost budget, predicates, parallel fan-out, max_depth",
+      "requirements": [
+        "REQ-ORC-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "orchestration",
+        "cost",
+        "parallel"
+      ],
+      "setup": "Plans with budgets, predicates and fan-out, executed with and without a durable journal.",
+      "action": "Execute, crash and resume.",
+      "oracle": "Budget stops further attempts and survives restarts; branches skip deterministically; fan-out never exceeds max_fanout and appends never overlap.",
+      "failure_injection": "none",
+      "evidence": [
+        "tests/collaboration/test_orchestration_m3_closure.py::test_cost_budget_stops_the_plan_when_exceeded",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_unreported_cost_is_unknown_not_zero_when_a_budget_exists",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_a_restarted_executor_starts_nothing_once_the_durable_budget_is_spent",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_when_requires_exact_type_and_value_and_unknown_never_matches",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_a_stop_is_honoured_after_a_restart",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_parallel_runs_independent_steps_concurrently_but_never_above_max_fanout",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_parallel_journal_appends_are_never_entered_concurrently",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_max_depth_is_enforced_from_the_dependency_chain"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "orchestration"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "RUN-013",
+      "tier": "integration",
+      "title": "Process adapter, hard cancel and deadline runner",
+      "requirements": [
+        "REQ-RUN-007"
+      ],
+      "priority": "P0",
+      "markers": [
+        "runtime_port",
+        "process"
+      ],
+      "setup": "ProcessRuntimeAdapter with real subprocess trees.",
+      "action": "Cancel, overrun the deadline, simulate an unconfirmed kill.",
+      "oracle": "Process trees die and are confirmed; unconfirmed kills are reported honestly; no raw shell exists.",
+      "failure_injection": "injected faults",
+      "evidence": [
+        "tests/collaboration/test_runtime_port_process.py::test_cancel_kills_the_whole_process_tree_and_reports_cancelled",
+        "tests/collaboration/test_runtime_port_process.py::test_an_unconfirmed_kill_is_never_reported_as_cancelled",
+        "tests/collaboration/test_runtime_port_process.py::test_strict_orchestration_kills_overrunning_work_at_the_deadline",
+        "tests/collaboration/test_orchestration_m3_closure.py::test_a_job_that_finishes_exactly_at_the_deadline_is_used_not_discarded"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "runtime_port"
+      ],
+      "case_type": "fault",
+      "deterministic": true
+    },
+    {
+      "id": "SRC-014",
+      "tier": "integration",
+      "title": "Repeated authoritative search rebuild preserves source identity",
+      "requirements": [
+        "REQ-SRC-004"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Search index, CoreStore, verified artifact and indexed skill.",
+      "action": "Rebuild twice from identical authoritative sources.",
+      "oracle": "The skill result, including its source watermark, is identical after the second rebuild.",
+      "failure_injection": "none",
+      "evidence": [
+        "tests/collaboration/test_memory_search_recovery.py::test_search_rebuild_includes_verified_artifacts_and_skill_sources"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "rebuild",
+        "idempotency",
+        "provenance"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "APP-013",
+      "tier": "integration",
+      "title": "Concurrent approval consumers accept exactly one grant",
+      "requirements": [
+        "REQ-APP-002"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Two independent ApprovalEngine instances with one approved exact-effect token.",
+      "action": "Synchronize digest checks and consume concurrently.",
+      "oracle": "Exactly one consumer succeeds; the other reports ALREADY_CONSUMED and persisted state is CONSUMED.",
+      "failure_injection": "none",
+      "evidence": [
+        "tests/collaboration/test_approval.py::test_single_use_across_concurrent_engines"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "single_use",
+        "atomicity",
+        "concurrency"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-014",
+      "tier": "integration",
+      "title": "Durable execution requires an accepted exact plan",
+      "requirements": [
+        "REQ-ORC-001"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "RecordPlanJournal backed by CoreStore and a plan awaiting acceptance.",
+      "action": "Reject unaccepted and altered plans, then execute the accepted plan.",
+      "oracle": "Unaccepted and altered plans cannot invoke the runner; accepted execution records its completed result.",
+      "failure_injection": "none",
+      "evidence": [
+        "tests/collaboration/test_orchestration.py::test_durable_plan_requires_acceptance_and_exact_binding"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "architecture",
+        "authority"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    },
+    {
+      "id": "ORC-015",
+      "tier": "integration",
+      "title": "Durable restart uses recorded results and rejects caller fabrication",
+      "requirements": [
+        "REQ-ORC-005"
+      ],
+      "priority": "P0",
+      "markers": [
+        "integration"
+      ],
+      "setup": "Accepted two-step plan with the first step durably completed in RecordPlanJournal.",
+      "action": "Reject fabricated resume results and restart from the journal.",
+      "oracle": "Only the remaining step executes; the completed step is recovered from authoritative Records.",
+      "failure_injection": "none",
+      "evidence": [
+        "tests/collaboration/test_orchestration.py::test_durable_restart_skips_completed_and_ignores_caller_fabrication"
+      ],
+      "live_provider": false,
+      "dimensions": [
+        "recovery",
+        "provenance"
+      ],
+      "case_type": "positive",
+      "deterministic": true
+    }
+  ]
+}
